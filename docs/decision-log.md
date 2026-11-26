@@ -17,3 +17,4 @@ in the goal files, not here.
 | 8 | GPU instance type: **RTX 6000 Ada** | H200 / H100 / RTX PRO 6000 / L40S | It's the cheapest, and I'm trying to minimize credit use and not use more attractive GPUs | If I have time to properly implement scale-up on demand, I'd switch to Tesla V100 spot instances — way cheaper still |
 | 9 | Node OS image: Ubuntu (**leaning**, not locked) | Talos image / JupyterLab image | | |
 | 10 | CPU instance type: TBD | | | |
+| 11 | Cluster creation: **Custom Cluster API infrastructure provider for Verda** (kubebuilder, per the CAPI book), wired to the Verda Go SDK | Hand-rolled kubeadm install scripts (original plan) | | |
