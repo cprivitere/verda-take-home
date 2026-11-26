@@ -1,0 +1,13 @@
+# Never commit credentials or live cluster access
+kubeconfig
+*.kubeconfig
+*-secret.yaml
+secrets/
+.env
+*.pem
+*.key
+
+# OS / editor noise
+.DS_Store
+.idea/
+.vscode/
