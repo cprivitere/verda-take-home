@@ -14,7 +14,19 @@ TBD
 
 ## What didn't / what I'd do differently
 
-TBD
+- The first control plane was bootstrapped by hand: a provider bug
+  (an owner-reference race with KubeadmControlPlane, since fixed)
+  created its instance without the bootstrap script, so the real
+  CABPK bootstrap data was translated with the provider's own code
+  and run on the box once to iterate. The worker — created after
+  the fix — bootstrapped fully hands-off, and a from-scratch
+  rebuild on the current provider is the clean end-to-end proof
+  (planned as part of the dry run). Details in `operations.md`.
+- The endpoint outage (HAProxy serving its stock config because
+  `enable --now` never restarted it) cost the evening's longest
+  debugging stretch precisely because every surface check looked
+  healthy. The write-up and the prevention rules are in
+  `operations.md`.
 
 ## Security & scalability considerations
 
