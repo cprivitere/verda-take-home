@@ -10,7 +10,14 @@ See `decision-log.md`. Headlines: TBD
 
 ## What worked
 
-TBD
+- The full lifecycle, both directions: the provider created the
+  network, subnet, endpoint proxy, control plane, and worker from
+  the Cluster API manifests, and deleting the Cluster in the
+  management cluster tore all of it down — verified afterwards at
+  the cloud API: zero instances, zero live volumes, $0/hr running
+  costs, and the VerdaCluster finalizer gone, meaning the network
+  and subnet delete path ran to completion. (The OS volumes sit in
+  Verda's trash, which is the platform's designed delete behavior.)
 
 ## What didn't / what I'd do differently
 
