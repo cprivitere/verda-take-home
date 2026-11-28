@@ -26,7 +26,15 @@ TBD
 
 ## What I would improve before production
 
-TBD
+- Log hygiene for expected transitional states: during provisioning,
+  Cluster API's ClusterCache logs an ERROR ("kubeconfig secret not
+  found") on every retry until the control plane creates the
+  kubeconfig secret. It is expected and self-resolving, but an
+  expected state should not log at error level — in production that
+  noise trains operators to ignore real errors. A production service
+  would treat not-yet-existing as a wait state (info level, or a
+  condition), reserving ERROR for states that need a human.
+- TBD
 
 ## How AI tools were used
 
