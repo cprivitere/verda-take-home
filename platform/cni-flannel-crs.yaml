@@ -15,7 +15,10 @@
 # semantics for a CNI. The flannel manifest below is upstream
 # kube-flannel.yml, flannel v0.28.11 (the version Chris applied
 # by hand on Nov 27); its net-conf Network is 10.244.0.0/16,
-# matching the Cluster pod CIDR.
+# matching the Cluster pod CIDR. Provenance: the embedded content
+# (before indentation) is byte-identical to the official v0.28.11
+# release asset (sha256: bc9e5462c8d09ee79d5bf29cefd9e31a6da109fbdebc358cca957d4ea0328133), as published in the
+# GitHub release API.
 apiVersion: v1
 kind: ConfigMap
 metadata:
