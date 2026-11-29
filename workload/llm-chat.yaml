@@ -71,11 +71,7 @@ metadata:
   labels:
     app: llm-chat
 spec:
-  # TEMPORARY (Nov 28 evening): scaled to 0 in git to fire the
-  # LLMChatUnavailable alert end to end, then reverted. An
-  # imperative kubectl scale does not survive Flux drift
-  # correction on a managed Deployment — learned live.
-  replicas: 0
+  replicas: 1
   # Recreate, not RollingUpdate: the node has exactly one GPU
   # and the device plugin allocates it exclusively, so a surged
   # replacement pod can never schedule while the old pod holds
@@ -88,14 +84,15 @@ spec:
   # one-replica demo service has anyway.
   strategy:
     type: Recreate
-    # Explicit null, required: the live Deployment carries the
-    # API server's defaulted rollingUpdate block from its
-    # RollingUpdate days, and an apply that only flips the type
-    # leaves that block in the merged object — which the API
-    # then rejects ("spec.strategy.rollingUpdate: Forbidden:
-    # may not be specified when strategy type is 'Recreate'",
-    # observed live Nov 28). Nulling it here makes the apply
-    # delete the field.
+    # Explicit null, kept for intent: while this Deployment was
+    # kubectl-applied by hand, that manager owned the API
+    # server's defaulted rollingUpdate block, and flipping the
+    # type alone was rejected ("spec.strategy.rollingUpdate:
+    # Forbidden: may not be specified when strategy type is
+    # 'Recreate'", observed live Nov 28). Flux's SSA could not
+    # delete another manager's field — Chris cleared the block
+    # once with a strategic merge patch, after which Flux owns
+    # the strategy outright. The null stays as the record.
     rollingUpdate: null
   selector:
     matchLabels:
