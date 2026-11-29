@@ -1,0 +1,26 @@
+# Flux Kustomization for node-local storage: the
+# local-path-provisioner (decision 32). Applied by the
+# flux-system Kustomization (bootstrap, path
+# ./clusters/verda-demo); syncs ./storage.
+# Deliberately no dependsOn from apps: the llm-models PVC is
+# WaitForFirstConsumer, so on a fresh cluster it simply pends
+# until this sync lands, then binds — self-healing ordering
+# instead of a dependency chain.
+# Target repo path: clusters/verda-demo/storage.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: storage
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./storage
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: local-path-provisioner
+      namespace: local-path-storage
