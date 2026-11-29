@@ -22,36 +22,45 @@ inside it.
 
 ```mermaid
 flowchart TB
-    CLIENT["API client"]
     REPO1["verda-take-home<br/>manifests, GitOps config, docs"]
     REPO2["cluster-api-provider-verda<br/>CAPVE provider source"]
     GHCR["GHCR<br/>CAPVE release image v0.1.0"]
-    subgraph MGMT["verda-mgmt — management cluster (on Verda)"]
-        CAPI["Cluster API core + kubeadm<br/>bootstrap & control-plane providers"]
-        CAPVE["CAPVE — Cluster API<br/>infrastructure provider for Verda"]
-    end
-    subgraph DEMO["verda-demo — workload cluster"]
-        PROXY["Proxy instance<br/>HAProxy → apiserver :6443"]
-        NET["Private network 10.0.0.0/24"]
-        CP["Control plane ×1<br/>kubeadm, Kubernetes v1.37.3"]
-        WCPU["CPU worker ×1<br/>Cilium Gateway host (hostNetwork)"]
-        WGPU["GPU worker ×1 (spot)<br/>RTX PRO 6000, GPU Operator"]
-        FLUX["Flux — syncs verda-take-home"]
-        WL["llm-chat — vLLM + Qwen2.5-7B"]
-        OBS["Prometheus + Grafana + DCGM<br/>alerts → ntfy"]
-    end
-    REPO1 -->|cluster manifests| MGMT
     REPO2 -->|tagged release| GHCR
+
+    subgraph MGMT["verda-mgmt — management cluster"]
+        OBJ["Cluster objects for both clusters<br/>Clusters, Machines, KubeadmControlPlane,<br/>ClusterResourceSets — all in default"]
+        CAPI["Cluster API core<br/>+ kubeadm bootstrap (CABPK)<br/>+ KubeadmControlPlane (KCP)"]
+        CAPVE["CAPVE<br/>infrastructure provider for Verda"]
+        CREDS["verda-api-creds<br/>Secret"]
+        MNODES["Its own nodes: 1 control plane + 1 worker<br/>flannel, kube-proxy, own HAProxy proxy"]
+        CREDS -->|credentials| CAPVE
+        CAPI -->|reconciles| OBJ
+        CAPVE -->|reconciles| OBJ
+    end
+
+    subgraph DEMO["verda-demo — workload cluster"]
+        PROXY["Proxy instance<br/>HAProxy"]
+        subgraph NET["Private network 10.0.0.0/24"]
+            CP["Control plane ×1<br/>kubeadm, Kubernetes v1.37.3"]
+            WCPU["CPU worker ×1<br/>Cilium Gateway host (hostNetwork)"]
+            WGPU["GPU worker ×1 (spot)<br/>RTX PRO 6000, GPU Operator"]
+        end
+        FLUX["Flux"]
+        WL["llm-chat<br/>vLLM + Qwen2.5-7B"]
+        OBS["Prometheus + Grafana + DCGM<br/>alerts → ntfy"]
+        PROXY -->|forwards :6443| CP
+        FLUX --> WL
+        FLUX --> OBS
+    end
+
+    CLIENT["API client"]
+
+    REPO1 -->|cluster manifests applied| OBJ
     GHCR -->|clusterctl install| CAPVE
-    CAPVE -->|Verda API: network, instances| DEMO
-    CAPI -->|CRS addons: Cilium + Gateway API CRDs| DEMO
-    PROXY --- NET
-    CP --- NET
-    WCPU --- NET
-    WGPU --- NET
     REPO1 -->|Flux bootstrap, then GitOps sync| FLUX
-    FLUX --> WL
-    FLUX --> OBS
+    CAPVE -->|Verda API: networks, subnets,<br/>proxy + node instances| DEMO
+    CAPVE -->|manages verda-mgmt itself| MNODES
+    CAPI -->|ClusterResourceSet delivery:<br/>Cilium + Gateway API CRDs| DEMO
     CLIENT -->|front door: http://worker-public-IP:8000| WCPU
     WCPU -->|HTTPRoute| WL
 ```
