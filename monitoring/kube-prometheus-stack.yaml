@@ -89,10 +89,16 @@ spec:
           repeat_interval: 1h
           receiver: "ntfy"
           routes:
+            # Watchdog is the always-firing pipeline canary: it
+            # exists to feed a dead-man's-switch, not a phone.
+            - receiver: "null"
+              matchers:
+                - alertname = "Watchdog"
             - receiver: "ntfy-critical"
               matchers:
                 - severity = "critical"
         receivers:
+          - name: "null"
           - name: "ntfy"
             webhook_configs:
               - url: "https://ntfy.sh/verda-demo-alerts-dc099001dc9a7553?template=alertmanager"
@@ -132,3 +138,27 @@ spec:
           memory: 256Mi
         limits:
           memory: 512Mi
+
+    # --- Control-plane components we cannot scrape --------------
+    # kubeadm binds the kube-proxy, controller-manager, scheduler
+    # and etcd metrics endpoints to localhost, so Prometheus can
+    # never reach them from a pod. With the chart defaults on,
+    # their targets sit permanently down and the matching rules
+    # (TargetDown, the InstanceUnreachable set, the etcd member
+    # rules) fire forever on a healthy cluster — observed live
+    # Nov 28, 2026, when they flushed to the phone the moment a
+    # receiver existed. In chart 93.10.0 each component's
+    # enabled flag gates its ServiceMonitor AND its rule groups
+    # (verified in the chart templates), so one flag removes
+    # both halves honestly: we do not alert on what we cannot
+    # observe. The proper fix — exposing those endpoints in the
+    # kubeadm configuration — is a recorded post-submission
+    # nice-to-have (Space note).
+    kubeEtcd:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
