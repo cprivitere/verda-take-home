@@ -160,8 +160,8 @@ by me. Concretely:
   and GatewayClass mistakes described above, an invented CLI flag
   and image tag early on (both caught by verification before use),
   and a truncated decision-log push that had to be repaired. Those
-  mistakes became standing checks for the rest of the project:
-  verify flags against the tool itself, tags against the registry,
+  mistakes became standing checks for the rest of the project. The agent now always
+  verifies flags against the tool itself, tags against the registry,
   rendered manifests against the kinds they should contain, and the
   remote state after every push. The full tally is in the AI-use log
   maintained alongside this repo.
