@@ -34,7 +34,7 @@ Headlines:
 - **Cilium with kube-proxy replacement + Gateway API exposure** — CNI that lets us have NetworkPolicy enforcement and a public
   front door instead of port-forwards.
 - **The management plane lives on Verda** — pivoted from a local kind cluster, so the provider can manage itself and the workload cluster and be accessed by you.
-- **Spot for the GPU, on-demand for everything else** — mitigating the unavailability of GPU instances and respecting your instruction to shut them down and not use them when not explicitly needed. 
+- **Spot for the GPU, on-demand for everything else** — mitigating the unavailability of GPU instances and respecting your instruction to shut them down and not use them when not explicitly needed.
 
 ## What worked
 
@@ -61,40 +61,27 @@ Headlines:
 Two failures are worth walking through; both are written up in full
 in [operations.md](operations.md).
 
-**The cluster that existed but couldn't be talked to.** The first
-control plane initialized cleanly — the API server answered at its
-private address — but every client of the published endpoint got
+**cluster that couldn't be talked to.** The first
+control plane initialized cleanly. The API server answered at its
+private address. But every client of the published endpoint got
 `connection refused`, including the kubelet trying to register the
 node. The suspect was the HAProxy proxy that fronts the endpoint,
-and every surface check cleared it: the service was `active
-(running)`, and the config file on disk was the correct one the
-provider had written. The running process, though, was still
-serving HAProxy's stock config: the provider's script had written
-the new config and run `systemctl enable --now`, which starts a
+and every surface check cleared it: the service was running and the config file on disk was the correct one the
+provider had written. Turns out that the running process was still
+serving HAProxy's stock config. The provider's script had written
+a new config and run `systemctl enable --now`. That can start a
 stopped service but does not restart one that is already running.
-A restart fixed it in seconds; the provider now restarts
-explicitly — the same enable-without-restart trap had already
-bitten once with containerd, which is how it was finally spotted.
+So we just needed to `systemctl restart` to fix. The provider now restarts
+explicitly.
 
-**The control plane that booted with no instructions.** The first
+**control plane boots with no instructions** The first
 control-plane instance the provider ever created came up empty: no
-bootstrap script, no kubeadm, nothing. The bootstrap data existed —
-KubeadmControlPlane had generated it — but the provider looked for
-the owning Machine too early: KCP creates the infrastructure
+bootstrap script, no kubeadm, nothing. The bootstrap data existed but the provider looked for
+the owning Machine too early. KCP creates the infrastructure
 machine before the Machine's owner reference exists, and the
 provider read that in-between state as "not ready" in a way that
 never resolved. The fix was to treat a cluster-labeled machine
-whose owner hasn't arrived yet as a requeue, not a dead end. That
-first node was bootstrapped by hand to keep the evening moving
-(the real bootstrap data, run through the provider's own
-translation code on the box); every node since has bootstrapped
-fully hands-off.
-
-The shorter lesson, learned twice more since (a kube-proxy switch
-verified in the wrong API layer, a GatewayClass silently dropped
-by an offline Helm render): verify at the layer that actually
-consumes the value — the API type, the live cluster, the rendered
-artifact — never a neighboring one.
+whose owner hasn't arrived yet as a requeue, not a dead end. THIS WHOLE SECTION NEEDS TO BE REWRITTEN.
 
 ## Security & scalability considerations
 
@@ -167,5 +154,5 @@ by me. Concretely:
   guardrails those produced — verify flags against the tool, tags
   against the registry, rendered kind inventories against
   expectation, and remote state after every push — are part of how
-  the work was done, and the full tally is in the AI-use log
+  the work was done <-- WHAT DOES THIS MEAN? and the full tally is in the AI-use log
   maintained alongside this repo.
