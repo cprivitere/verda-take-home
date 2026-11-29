@@ -1,0 +1,113 @@
+# GPU workload (requirement 2): a small LLM chat inference
+# service on the GPU node, managed by Flux (the "apps"
+# Kustomization in clusters/verda-demo).
+# Target repo path: clusters/verda-demo/apps/llm-chat.yaml
+#
+# Decision 3: small LLM chat inference example. Runtime: vLLM's
+# OpenAI-compatible server. Model: Qwen2.5-7B-Instruct —
+# ungated on Hugging Face (no token/secret needed for the demo),
+# ~15 GB of weights in bf16, comfortable on the A100 80GB with
+# room for KV cache. Swapping the model is a one-line change to
+# the --model arg; the deployment shape doesn't change.
+#
+# The pod requests nvidia.com/gpu: 1 — it can only schedule on
+# the GPU node, which is also the allocation demonstration for
+# requirement 1. Weights download from HF Hub on first start
+# (a few minutes); /health gates readiness.
+#
+# Storage: the ~15 GB weight download does NOT go to the
+# container's ephemeral layer. A PVC (local-path provisioner)
+# is mounted at /models and HF_HOME points into it, so the
+# cache lives on a volume: not charged against the pod's
+# ephemeral-storage accounting, and it survives pod restarts
+# (no re-download on reschedule). The container still gets an
+# explicit ephemeral-storage request/limit for its remaining
+# scratch. Note the volume is on the same node disk
+# (local-path under /opt/local-path-provisioner) — this fixes
+# the accounting and the persistence, not physical capacity.
+#
+# ADOPTION NOTE: this file is byte-for-byte the workload as
+# hand-applied on Nov 28, 2026 (image still :latest, no
+# tool-calling args) so that Flux taking ownership is a no-op
+# in the cluster. The image pin and the vLLM tool-calling
+# flags land in the follow-up commit — that change is the
+# requirement-3 Git->cluster demonstration.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llm-models
+  labels:
+    app: llm-chat
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-chat
+  labels:
+    app: llm-chat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-chat
+  template:
+    metadata:
+      labels:
+        app: llm-chat
+    spec:
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:latest
+          args:
+            - --model
+            - Qwen/Qwen2.5-7B-Instruct
+            - --gpu-memory-utilization
+            - "0.85"
+            - --max-model-len
+            - "8192"
+          env:
+            - name: HF_HOME
+              value: /models/hf
+          ports:
+            - containerPort: 8000
+              name: http
+          resources:
+            requests:
+              ephemeral-storage: 5Gi
+            limits:
+              nvidia.com/gpu: 1
+              ephemeral-storage: 10Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-chat
+  labels:
+    app: llm-chat
+spec:
+  selector:
+    app: llm-chat
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
