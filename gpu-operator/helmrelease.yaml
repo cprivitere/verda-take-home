@@ -1,0 +1,47 @@
+# GPU Operator as a Flux HelmRelease — the GitOps conversion
+# of the Nov 28 hand-run Helm install.
+#
+# Adoption notes:
+# - Release name, target namespace, and storage namespace all
+#   match the manual install (gpu-operator / gpu-operator), so
+#   the helm-controller adopts the existing release in place
+#   instead of fighting it. With identical chart and values
+#   the adoption upgrade is a no-op for the operands.
+# - Chart version pinned from the proven hand install
+#   (helm list -n gpu-operator, Nov 28): v26.7.3.
+# - The only non-default value is decision 7: the driver is
+#   Verda's (baked into the image: 580.178.04 + full CUDA 13.4
+#   toolkit, verified by nvidia-smi/nvcc on the node), so the
+#   Operator must not install or manage one.
+# Target repo path: gpu-operator/helmrelease.yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: nvidia
+  namespace: gpu-operator
+spec:
+  interval: 1h
+  url: https://helm.ngc.nvidia.com/nvidia
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gpu-operator
+  namespace: gpu-operator
+spec:
+  interval: 30m
+  targetNamespace: gpu-operator
+  releaseName: gpu-operator
+  storageNamespace: gpu-operator
+  install:
+    createNamespace: true
+  chart:
+    spec:
+      chart: gpu-operator
+      version: "v26.7.3"
+      sourceRef:
+        kind: HelmRepository
+        name: nvidia
+  values:
+    driver:
+      enabled: false
