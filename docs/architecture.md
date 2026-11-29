@@ -24,12 +24,13 @@ inside it.
 
 ```mermaid
 flowchart TB
-    CLIENT["Ollama client"]
+    CLIENT["API client"]
       CLIENT -->|front door: http://worker-public-IP:8000| WCPU
     HUMAN["Human operator"]
       HUMAN --> PROXYM
       HUMAN --> PROXYD
     OBS --> |alerts| NTFY
+    NTFY["ntfy<br/>alert notifications"]
     REPO1["cprivitere/verda-take-home<br/>GitOps and docs"]
       REPO1 -->|cluster manifests, cluster resource sets | CAPVE
       REPO1 --> FLUX
