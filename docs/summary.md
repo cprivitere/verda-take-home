@@ -61,27 +61,32 @@ Headlines:
 Two failures are worth walking through; both are written up in full
 in [operations.md](operations.md).
 
-**cluster that couldn't be talked to.** The first
-control plane initialized cleanly. The API server answered at its
-private address. But every client of the published endpoint got
-`connection refused`, including the kubelet trying to register the
-node. The suspect was the HAProxy proxy that fronts the endpoint,
-and every surface check cleared it: the service was running and the config file on disk was the correct one the
-provider had written. Turns out that the running process was still
-serving HAProxy's stock config. The provider's script had written
-a new config and run `systemctl enable --now`. That can start a
-stopped service but does not restart one that is already running.
-So we just needed to `systemctl restart` to fix. The provider now restarts
-explicitly.
+**The cluster nobody could reach.** The first control plane came
+up fine. Its API server answered at the private address. But every
+connection to the published endpoint was refused, including the
+kubelet trying to register the node. The HAProxy proxy in front of
+the endpoint looked healthy. The service was running, and the
+config file on disk was the right one. The running process was
+still serving HAProxy's stock config. The provider's script had
+written the new config and run `systemctl enable --now`. That
+starts a stopped service. It does not restart one that is already
+running. A restart fixed it, and the provider now restarts the
+service explicitly.
 
-**control plane boots with no instructions** The first
-control-plane instance the provider ever created came up empty: no
-bootstrap script, no kubeadm, nothing. The bootstrap data existed but the provider looked for
-the owning Machine too early. KCP creates the infrastructure
-machine before the Machine's owner reference exists, and the
-provider read that in-between state as "not ready" in a way that
-never resolved. The fix was to treat a cluster-labeled machine
-whose owner hasn't arrived yet as a requeue, not a dead end. THIS WHOLE SECTION NEEDS TO BE REWRITTEN.
+**The control plane that booted empty.** The first control-plane
+instance the provider created came up with nothing on it. No
+bootstrap script, no kubeadm, nothing ran. The bootstrap data
+existed; KubeadmControlPlane had generated it. The provider went
+looking for the Machine that owned the instance, but KCP creates
+the infrastructure machine before the owner reference exists. The
+provider read that gap as "not ready" and never checked again. The
+fix was to treat a machine that carries the cluster label but has
+no owner yet as "try again shortly," not as a dead end. Every node
+since has bootstrapped on its own.
+
+Two more mistakes followed the same pattern — checking something
+at the wrong layer of the stack — and are covered in the AI
+section below.
 
 ## Security & scalability considerations
 
@@ -150,9 +155,9 @@ by me. Concretely:
 - **Errors, disclosed:** the assistant also produced the two
   wrong-layer verifications described above, an invented CLI flag
   and image tag early on (both caught by verification before use),
-  and a truncated decision-log push that had to be repaired. The
-  guardrails those produced — verify flags against the tool, tags
-  against the registry, rendered kind inventories against
-  expectation, and remote state after every push — are part of how
-  the work was done <-- WHAT DOES THIS MEAN? and the full tally is in the AI-use log
+  and a truncated decision-log push that had to be repaired. Those
+  mistakes became standing checks for the rest of the project:
+  verify flags against the tool itself, tags against the registry,
+  rendered manifests against the kinds they should contain, and the
+  remote state after every push. The full tally is in the AI-use log
   maintained alongside this repo.
