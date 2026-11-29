@@ -71,7 +71,11 @@ metadata:
   labels:
     app: llm-chat
 spec:
-  replicas: 1
+  # TEMPORARY (Nov 28 evening): scaled to 0 in git to fire the
+  # LLMChatUnavailable alert end to end, then reverted. An
+  # imperative kubectl scale does not survive Flux drift
+  # correction on a managed Deployment — learned live.
+  replicas: 0
   # Recreate, not RollingUpdate: the node has exactly one GPU
   # and the device plugin allocates it exclusively, so a surged
   # replacement pod can never schedule while the old pod holds
