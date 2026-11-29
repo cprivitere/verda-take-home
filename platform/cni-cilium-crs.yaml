@@ -36,6 +36,18 @@
 # rollout restart deploy/cilium-operator). The rebuild notes
 # carry the check.
 ---
+#
+# APPLY THIS FILE SERVER-SIDE:
+#   kubectl apply --server-side --force-conflicts -f step6-cluster-addons-cilium.yaml
+# Plain kubectl apply cannot create the gateway-api-crds-*
+# ConfigMaps: apply stores the object in the last-applied
+# annotation (256 KiB limit) and the HTTPRoutes CRD alone is
+# 429 KiB — no chunking can fix that. Server-side apply uses
+# managedFields instead and only answers to the 1 MiB
+# ConfigMap limit the chunks were sized for. (The CRS
+# controller's own delivery into workload clusters was never
+# affected; this is only about seeding the ConfigMaps into
+# the management cluster. Found live Nov 29, 2026.)
 apiVersion: v1
 kind: ConfigMap
 metadata:
