@@ -27,10 +27,11 @@ flowchart TB
     CLIENT["Ollama client"]
       CLIENT -->|front door: http://worker-public-IP:8000| WCPU
     HUMAN["Human operator"]
-      HUMAN --> PROXY
+      HUMAN --> PROXYM
+      HUMAN --> PROXYD
     OBS --> |alerts| NTFY
     REPO1["cprivitere/verda-take-home<br/>GitOps and docs"]
-      REPO1 -->|cluster manifests | CAPVE
+      REPO1 -->|cluster manifests, cluster resource sets | CAPVE
       REPO1 --> FLUX
     WCPU -->|HTTPRoute| WL
     VERDA["Verda API"]
@@ -39,23 +40,26 @@ flowchart TB
         CAPVE["CAPVE<br/>infrastructure provider for Verda"]
           CAPVE -->| manages | MNODES
           CAPVE -->|reconciles| OBJ
+        CPM["Control plane<br/>kubeadm, Kubernetes v1.37.3"]
         MNODES["Its own nodes: 1 control plane + 1 worker<br/>flannel, kube-proxy, own HAProxy proxy"]
         OBJ["Cluster objects for both clusters<br/>Clusters, Machines, KubeadmControlPlane,<br/>ClusterResourceSets — all in default"]
+        PROXYM["Proxy"]
+          PROXYM-->|forwards :6443| CPM
     end
 
     subgraph DEMO["verda-demo — workload cluster"]
-        PROXY["Proxy instance<br/>HAProxy"]
-          CP["Control plane<br/>kubeadm, Kubernetes v1.37.3"]
+        PROXYD["Proxy"]
+          PROXYD-->|forwards :6443| CPD
+          CPD["Control plane<br/>kubeadm, Kubernetes v1.37.3"]
           subgraph WCPU["CPU worker"]
             OBS["Observability Stack: Prometheus + Grafana + DCGM<br/>alerts"]
           end
           subgraph WGPU["GPU worker"]
             WL["llm-chat<br/>vLLM + Qwen2.5-7B"]
-        end
+          end
         FLUX["Flux"]
           FLUX --> WL
           FLUX --> OBS
-        PROXY -->|forwards :6443| CP
     end
 
     CAPVE -->| Verda Go SDK | VERDA
