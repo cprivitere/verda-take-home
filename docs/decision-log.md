@@ -6,7 +6,7 @@ Rows are filled only when Chris makes the call — research briefs live
 in the goal files, not here.
 
 | # | Decision | Alternatives considered | Why | What would change my mind |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Kubernetes distro: **kubeadm** | k3s / RKE2 | kubeadm isn't meaningfully more complicated for this use case and guarantees we're on the full feature set of Kubernetes | I need rapid cluster liveness or more simplified management of cluster join keys |
 | 2 | GitOps tool: **Flux** | Argo CD | I just prefer it and I believe it handles things better when it comes to monorepos like we're building here. I also found Kargo to have very bad scaling at CoreWeave and would like to not encourage its adoption | Argo CD has some unique advantage that arises during implementation and/or there's a desire for a GUI |
 | 3 | GPU stack: **GPU Operator without driver** — Verda builds the drivers into their images | GPU Operator (full) / manual driver + standalone device plugin / DRA variants | I do not want to manage driver issues during a PoC | |
