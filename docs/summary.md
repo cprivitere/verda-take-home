@@ -84,9 +84,13 @@ fix was to treat a machine that carries the cluster label but has
 no owner yet as "try again shortly," not as a dead end. Every node
 since has bootstrapped on its own.
 
-Two more mistakes followed the same pattern — checking something
-at the wrong layer of the stack — and are covered in the AI
-section below.
+Two more mistakes were the same shape. A switch for turning off
+kube-proxy was checked in kubeadm's config format, but the API
+type that had to accept it has no such field, and the manifest
+was rejected. And the Cilium GatewayClass was missing because the
+chart had been rendered offline, where that object is silently
+left out. Both came from trusting a check done somewhere other
+than where the value is actually used.
 
 ## Security & scalability considerations
 
@@ -152,8 +156,8 @@ by me. Concretely:
 - **Debugging:** the failures in [operations.md](operations.md) were worked jointly;
   the assistant's diagnoses were treated as hypotheses until the
   logs or the API source confirmed them.
-- **Errors, disclosed:** the assistant also produced the two
-  wrong-layer verifications described above, an invented CLI flag
+- **Errors, disclosed:** the assistant also made the kube-proxy
+  and GatewayClass mistakes described above, an invented CLI flag
   and image tag early on (both caught by verification before use),
   and a truncated decision-log push that had to be repaired. Those
   mistakes became standing checks for the rest of the project:
