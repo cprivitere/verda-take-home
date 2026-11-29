@@ -1,0 +1,23 @@
+# Flux Kustomization for the CRD-consuming half of the
+# monitoring stack. dependsOn monitoring: that Kustomization's
+# health check waits for the kube-prometheus-stack
+# HelmRelease, which installs the monitoring.coreos.com CRDs
+# these manifests need. Without the split, one apply tries to
+# create ServiceMonitors before their kind exists and the
+# whole sync fails dry-run validation (observed live
+# Nov 28, 2026).
+# Target repo path: clusters/verda-demo/monitoring-extras.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring-extras
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./monitoring-extras
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: monitoring

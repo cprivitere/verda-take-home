@@ -1,0 +1,105 @@
+# Observability stack (requirement 4, decision 4):
+# kube-prometheus-stack — Prometheus Operator, Prometheus,
+# Alertmanager, Grafana, kube-state-metrics, node-exporter —
+# installed by Flux's helm-controller.
+# Target repo path: monitoring/kube-prometheus-stack.yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: prometheus-community
+  namespace: monitoring
+spec:
+  interval: 30m0s
+  url: https://prometheus-community.github.io/helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 10m0s
+  timeout: 10m0s
+  releaseName: kube-prometheus-stack
+  targetNamespace: monitoring
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      # Pinned exact: the current release on Artifact Hub at
+      # authoring time (Nov 28, 2026). Bump deliberately.
+      version: "93.10.0"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+  install:
+    createNamespace: false # namespace.yaml owns it
+  values:
+    # --- Prometheus -------------------------------------------------
+    prometheus:
+      prometheusSpec:
+        retention: 48h
+        # TSDB on a local-path volume on the CPU worker. 10 GiB
+        # is generous for a 3-node demo at default scrape
+        # intervals; retention caps it by time first anyway.
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 10Gi
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            memory: 1536Mi
+        # Platform posture: Prometheus discovers ALL
+        # ServiceMonitors, PodMonitors and PrometheusRules in
+        # its own namespace (monitoring), not only ones carrying
+        # this Helm release's labels. The DCGM ServiceMonitor
+        # and the platform alert rules live in monitoring for
+        # exactly this reason — no namespace-selector widening
+        # needed, and other namespaces' objects stay invisible
+        # until someone deliberately wires them in.
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+    # --- Alertmanager ----------------------------------------------
+    # Enabled so alerts have somewhere to land and be inspected
+    # (Alertmanager UI / Grafana). No external receivers are
+    # configured for the demo — in production this is where a
+    # PagerDuty/Slack webhook goes, via a Secret-backed config.
+    alertmanager:
+      alertmanagerSpec:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+    # --- Grafana -----------------------------------------------------
+    grafana:
+      # Demo credential, deliberately visible: Grafana is only
+      # reachable by port-forward on this cluster (nothing is
+      # publicly exposed — see the exposure analysis), and the
+      # access instructions say so. Production: admin password
+      # from a Secret via envFromSecret, or SSO in front.
+      adminPassword: "verda-demo"
+      persistence:
+        enabled: false # dashboards arrive via sidecar ConfigMaps
+      sidecar:
+        dashboards:
+          enabled: true
+          label: grafana_dashboard
+          labelValue: "1"
+          searchNamespace: ALL
+        datasources:
+          enabled: true
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 512Mi

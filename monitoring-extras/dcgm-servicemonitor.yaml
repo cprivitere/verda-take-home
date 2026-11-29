@@ -1,0 +1,31 @@
+# GPU metrics (requirement 4, decision 4): scrape the GPU
+# Operator's DCGM exporter. The exporter itself is managed by
+# the GPU Operator (DaemonSet + Service nvidia-dcgm-exporter in
+# gpu-operator, :9400/metrics); this ServiceMonitor is the
+# platform's half of the wiring and lives in monitoring, where
+# Prometheus's selectors look (see the HelmRelease values).
+# The Service's selector label (app: nvidia-dcgm-exporter) and
+# port name (gpu-metrics) were verified against the live
+# Service on Nov 28, 2026 — published examples disagree on the
+# port name (metrics vs gpu-metrics); the cluster is the
+# authority and it says gpu-metrics.
+# Target repo path: monitoring-extras/dcgm-servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nvidia-dcgm-exporter
+  namespace: monitoring
+  labels:
+    app: nvidia-dcgm-exporter
+spec:
+  namespaceSelector:
+    matchNames:
+      - gpu-operator
+  selector:
+    matchLabels:
+      app: nvidia-dcgm-exporter
+  endpoints:
+    - port: gpu-metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 25s
