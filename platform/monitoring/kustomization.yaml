@@ -1,0 +1,10 @@
+# Kustomize layer for the platform sync path.
+# Target repo path: platform/monitoring/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - kube-prometheus-stack.yaml
+  - dcgm-servicemonitor.yaml
+  - grafana-dashboard.yaml
+  - alerts.yaml
