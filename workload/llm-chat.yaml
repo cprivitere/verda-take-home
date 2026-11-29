@@ -72,6 +72,18 @@ metadata:
     app: llm-chat
 spec:
   replicas: 1
+  # Recreate, not RollingUpdate: the node has exactly one GPU
+  # and the device plugin allocates it exclusively, so a surged
+  # replacement pod can never schedule while the old pod holds
+  # the GPU — and with maxUnavailable 0 the controller never
+  # kills the old pod first. The first Flux-driven rollout
+  # deadlocked exactly this way (new pod Pending:
+  # Insufficient nvidia.com/gpu). For a single-replica service
+  # on an exclusive resource, kill-then-start is the correct
+  # strategy; the cost is downtime during model load, which a
+  # one-replica demo service has anyway.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: llm-chat
