@@ -115,9 +115,23 @@ spec:
             - --enable-auto-tool-choice
             - --tool-call-parser
             - hermes
+            # Decision 33: the workload is publicly reachable via
+            # the Cilium Gateway, so the API requires a key.
+            # $(VLLM_API_KEY) is expanded by Kubernetes from the
+            # container env below (sourced from a Secret) — the
+            # key itself never appears in git. The demo Secret is
+            # created out-of-band; production sourcing is
+            # External Secrets (decision 8).
+            - --api-key
+            - $(VLLM_API_KEY)
           env:
             - name: HF_HOME
               value: /models/hf
+            - name: VLLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-chat-api-key
+                  key: api-key
           ports:
             - containerPort: 8000
               name: http

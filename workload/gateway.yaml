@@ -1,0 +1,35 @@
+# Public exposure for llm-chat (decision 33): a Cilium Gateway
+# API Gateway in hostNetwork mode. Cilium binds the listener
+# directly on the host network of nodes labeled
+# verda.io/gateway=true (the CPU worker, labeled at join in
+# step6-cluster.yaml) — there is no cloud load balancer on
+# Verda and instance public IPs are fabric NAT, so the node's
+# own public IP is the front door: http://<worker-public-ip>:8000
+# The GatewayClass "cilium" is created by the Cilium operator.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: llm-gateway
+  namespace: default
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8000
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: llm-chat
+  namespace: default
+spec:
+  parentRefs:
+    - name: llm-gateway
+  rules:
+    - backendRefs:
+        - name: llm-chat
+          port: 8000
