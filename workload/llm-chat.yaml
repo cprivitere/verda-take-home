@@ -31,12 +31,23 @@
 # (local-path under /opt/local-path-provisioner) — this fixes
 # the accounting and the persistence, not physical capacity.
 #
-# ADOPTION NOTE: this file is byte-for-byte the workload as
-# hand-applied on Nov 28, 2026 (image still :latest, no
-# tool-calling args) so that Flux taking ownership is a no-op
-# in the cluster. The image pin and the vLLM tool-calling
-# flags land in the follow-up commit — that change is the
-# requirement-3 Git->cluster demonstration.
+# DEMONSTRATION CHANGE (requirement 3, the Git->cluster proof):
+# the adoption commit carried this file byte-for-byte as
+# hand-applied (image :latest, no tool-calling args) so Flux
+# taking ownership was a no-op. THIS commit is the deliberate
+# change, made only in git:
+#   1. Image pinned by digest — sha256:20fdb089... is the
+#      imageID the running pod itself reported, i.e. exactly
+#      what :latest resolved to on Nov 28, 2026. The rollout
+#      therefore changes the pod spec (forcing a roll) without
+#      changing the code that runs.
+#   2. Tool calling enabled: Unsloth Studio's first session
+#      (the requirement-2 check-off) returned "auto tool
+#      choice requires --enable-auto-tool-choice and
+#      --tool-call-parser to be set". Qwen2.5's chat template
+#      uses the Hermes tool format, so the parser is hermes
+#      (vLLM docs for Qwen/Qwen2.5-*; Alibaba's launch post
+#      gives the same command line).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -71,7 +82,7 @@ spec:
     spec:
       containers:
         - name: vllm
-          image: vllm/vllm-openai:latest
+          image: vllm/vllm-openai@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
           args:
             - --model
             - Qwen/Qwen2.5-7B-Instruct
@@ -79,6 +90,9 @@ spec:
             - "0.85"
             - --max-model-len
             - "8192"
+            - --enable-auto-tool-choice
+            - --tool-call-parser
+            - hermes
           env:
             - name: HF_HOME
               value: /models/hf
