@@ -5,6 +5,12 @@
 # start and on change. Hand-authored and deliberately small:
 # eight panels, each one explainable, instead of an imported
 # community dashboard nobody on this project has read.
+# GPU queries use the DCGM Exporter 4.9.0 names (the exporter
+# shipped with GPU Operator 26.7.3): 4.9.0 renamed the default
+# fields to the DCGM 4.7 names and changed 11 units —
+# utilization is now a 0-1 ratio, framebuffer is bytes,
+# temperature and board power gained unit suffixes. Queries
+# written against the old names return no data, silently.
 # Target repo path: monitoring-extras/grafana-dashboard.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -19,7 +25,7 @@ data:
     {
       "uid": "verda-gpu-platform",
       "title": "Verda GPU Platform \u2014 Kubernetes & GPU",
-      "description": "One screen for the platform's two halves: the Kubernetes workload (llm-chat) and the GPU underneath it (DCGM). Authored for this submission \u2014 small enough to explain panel by panel.",
+      "description": "One screen for the platform's two halves: the Kubernetes workload (llm-chat) and the GPU underneath it (DCGM). Authored for this submission \u2014 small enough to explain panel by panel. GPU queries use the DCGM Exporter 4.9.0 metric names (DCGM 4.7 field names) shipped with GPU Operator 26.7.3 \u2014 the pre-4.9.0 names (DCGM_FI_DEV_GPU_UTIL, _FB_USED, _GPU_TEMP, _POWER_USAGE) no longer exist; see the exporter 4.9.0 release notes.",
       "schemaVersion": 39,
       "version": 1,
       "refresh": "30s",
@@ -70,8 +76,8 @@ data:
           },
           "targets": [
             {
-              "expr": "DCGM_FI_DEV_GPU_UTIL",
-              "legendFormat": "{{gpu}} / {{instance}}",
+              "expr": "100 * DCGM_FI_DEV_GPU_UTIL_RATIO",
+              "legendFormat": "{{gpu}} / {{hostname}}",
               "refId": "A"
             }
           ]
@@ -104,8 +110,8 @@ data:
           },
           "targets": [
             {
-              "expr": "DCGM_FI_DEV_GPU_TEMP",
-              "legendFormat": "{{gpu}} / {{instance}}",
+              "expr": "DCGM_FI_DEV_GPU_TEMP_CELSIUS",
+              "legendFormat": "{{gpu}} / {{hostname}}",
               "refId": "A"
             }
           ]
@@ -113,7 +119,7 @@ data:
         {
           "id": 3,
           "type": "timeseries",
-          "title": "GPU framebuffer used (MiB)",
+          "title": "GPU framebuffer used",
           "datasource": {
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
@@ -126,7 +132,7 @@ data:
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "decmbytes"
+              "unit": "bytes"
             },
             "overrides": []
           },
@@ -138,8 +144,8 @@ data:
           },
           "targets": [
             {
-              "expr": "DCGM_FI_DEV_FB_USED",
-              "legendFormat": "{{gpu}} / {{instance}}",
+              "expr": "DCGM_FI_DEV_FB_USED_BYTES",
+              "legendFormat": "{{gpu}} / {{hostname}}",
               "refId": "A"
             }
           ]
@@ -172,8 +178,8 @@ data:
           },
           "targets": [
             {
-              "expr": "DCGM_FI_DEV_POWER_USAGE",
-              "legendFormat": "{{gpu}} / {{instance}}",
+              "expr": "DCGM_FI_DEV_BOARD_POWER_WATTS",
+              "legendFormat": "{{gpu}} / {{hostname}}",
               "refId": "A"
             }
           ]

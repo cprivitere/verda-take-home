@@ -24,17 +24,17 @@ spec:
         # broken. Either way the platform's reason to exist is
         # not being observed, which is itself alert-worthy.
         - alert: DCGMExporterDown
-          expr: absent(DCGM_FI_DEV_GPU_UTIL)
+          expr: absent(DCGM_FI_DEV_GPU_UTIL_RATIO)
           for: 3m
           labels:
             severity: critical
           annotations:
             summary: "No GPU metrics for 3m — GPU node or DCGM exporter is down"
-            description: "DCGM_FI_DEV_GPU_UTIL has been absent for 3 minutes. On this platform the likeliest cause is spot preemption of the GPU node (see decision 27/31 recovery: delete the failed Machine, re-clone, recreate the llm-models PVC)."
+            description: "DCGM_FI_DEV_GPU_UTIL_RATIO has been absent for 3 minutes. On this platform the likeliest cause is spot preemption of the GPU node (see decision 27/31 recovery: delete the failed Machine, re-clone, recreate the llm-models PVC)."
         # Sustained high GPU temperature: the earliest warning
         # that a workload is cooking the card.
         - alert: GPUHighTemperature
-          expr: DCGM_FI_DEV_GPU_TEMP > 85
+          expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85
           for: 5m
           labels:
             severity: warning
