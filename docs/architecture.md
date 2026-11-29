@@ -22,7 +22,7 @@ inside it.
 
 ```mermaid
 flowchart TB
-    OP["Operator (kubectl / clusterctl)"]
+    CLIENT["API client"]
     REPO1["verda-take-home<br/>manifests, GitOps config, docs"]
     REPO2["cluster-api-provider-verda<br/>CAPVE provider source"]
     GHCR["GHCR<br/>CAPVE release image v0.1.0"]
@@ -40,7 +40,6 @@ flowchart TB
         WL["llm-chat — vLLM + Qwen2.5-7B"]
         OBS["Prometheus + Grafana + DCGM<br/>alerts → ntfy"]
     end
-    OP --> MGMT
     REPO1 -->|cluster manifests| MGMT
     REPO2 -->|tagged release| GHCR
     GHCR -->|clusterctl install| CAPVE
@@ -53,7 +52,8 @@ flowchart TB
     REPO1 -->|Flux bootstrap, then GitOps sync| FLUX
     FLUX --> WL
     FLUX --> OBS
-    WL -->|front door: http://worker-public-IP:8000| OP
+    CLIENT -->|front door: http://worker-public-IP:8000| WCPU
+    WCPU -->|HTTPRoute| WL
 ```
 
 ## Design points
