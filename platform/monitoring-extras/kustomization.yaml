@@ -1,0 +1,17 @@
+# Kustomize layer for the platform-extras sync path: the
+# objects that CONSUME the Prometheus Operator CRDs
+# (ServiceMonitor, PrometheusRule) plus the Grafana dashboard
+# ConfigMap. Separate Kustomization because the CRDs are
+# installed by the kube-prometheus-stack Helm chart — putting
+# CRD consumers in the same apply as the HelmRelease that
+# creates their kinds fails dry-run validation ("no matches
+# for kind"). platform-extras dependsOn platform, whose
+# health check waits for the HelmRelease, so the CRDs exist
+# before these are applied.
+# Target repo path: platform/monitoring-extras/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - dcgm-servicemonitor.yaml
+  - grafana-dashboard.yaml
+  - alerts.yaml
