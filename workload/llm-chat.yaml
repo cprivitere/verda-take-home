@@ -84,6 +84,15 @@ spec:
   # one-replica demo service has anyway.
   strategy:
     type: Recreate
+    # Explicit null, required: the live Deployment carries the
+    # API server's defaulted rollingUpdate block from its
+    # RollingUpdate days, and an apply that only flips the type
+    # leaves that block in the merged object — which the API
+    # then rejects ("spec.strategy.rollingUpdate: Forbidden:
+    # may not be specified when strategy type is 'Recreate'",
+    # observed live Nov 28). Nulling it here makes the apply
+    # delete the field.
+    rollingUpdate: null
   selector:
     matchLabels:
       app: llm-chat
