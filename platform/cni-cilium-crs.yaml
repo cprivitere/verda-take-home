@@ -18,23 +18,28 @@
 #  2. Cilium 1.20.5, rendered from the official Helm chart
 #     (helm v3.19.2) with the values in the submission repo at
 #     platform/cilium-values.yaml: kubeProxyReplacement=true
-#     (kube-proxy is disabled in the kubeadm config — KCP
-#     clusterConfiguration.proxy.disabled), k8sServiceHost =
+#     (kube-proxy never installs — kubeadm init skips its
+#     addon phase, decision 36), k8sServiceHost =
 #     the control plane's pinned private IP 10.0.0.10, IPAM
 #     mode kubernetes, Gateway API on with hostNetwork
 #     listeners pinned to nodes labeled verda.io/gateway=true,
 #     Hubble relay + UI on, one operator replica. Rendered
-#     manifest sha256: 58995c4c521bcc60c1c9fb29be54f4aa8325b7ed71ad1f3e81b9987ac48c3d96
+#     manifest sha256: 311301d792cc46ed444b8cbf68cc9048116bda7540389f367f5ca5ea282edac0
 #     Cilium's own CRDs are NOT in the render — the chart ships
 #     none; the operator creates them (operator.skipCRDCreation
 #     defaults false, and its ClusterRole in the render carries
 #     the CRD create/update rules — verified in the artifact).
 #
-# Ordering note: if the Gateway API CRDs land after the Cilium
-# operator first starts, the GatewayClass may not appear until
-# the operator is restarted once (kubectl -n kube-system
-# rollout restart deploy/cilium-operator). The rebuild notes
-# carry the check.
+# GatewayClass note: the GatewayClass, the chart's
+# ValidatingAdmissionPolicy and its binding are rendered by
+# the chart only when gatewayAPI.gatewayClass.create allows —
+# the chart default 'auto' decides from the API capabilities
+# the renderer can see, so an offline `helm template` drops
+# all three silently. The values pin create: "true". The
+# first live cluster predates the pin and got its GatewayClass
+# by direct apply (the CRS is ApplyOnce and does not re-push);
+# the operator only ever reconciles the class, it does not
+# create it. Found live Nov 29, 2026.
 ---
 #
 # APPLY THIS FILE SERVER-SIDE:
@@ -22601,6 +22606,50 @@ data:
           - name: tmp-dir
             emptyDir:
               sizeLimit: 256Mi
+    ---
+    # Source: cilium/templates/cilium-gateway-api-class.yaml
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: GatewayClass
+    metadata:
+      name: cilium
+    spec:
+      controllerName: io.cilium/gateway-controller
+      description: The default Cilium GatewayClass
+    ---
+    # Source: cilium/templates/cilium-gateway-api-validating-admission-policy.yaml
+    apiVersion: admissionregistration.k8s.io/v1
+    kind: ValidatingAdmissionPolicy
+    metadata:
+      name: gateway.cilium.io
+    spec:
+      failurePolicy: Fail
+      matchConstraints:
+        resourceRules:
+          - apiGroups: ["gateway.networking.k8s.io"]
+            apiVersions: ["v1"]
+            operations: ["CREATE", "UPDATE"]
+            resources: ["gateways"]
+      validations:
+        - expression: "object.spec.gatewayClassName != 'cilium' ||
+            (has(object.spec.listeners)) &&
+            object.spec.listeners.filter(e, has(e.tls) && has(e.tls.mode) && e.tls.mode == 'Terminate').all(e, e.tls.certificateRefs.size() == 1)"
+          message: "cilium GatewayClass requires exactly one certificateRef per listener when tls.mode is Terminate."
+          reason: Invalid
+    ---
+    # Source: cilium/templates/cilium-gateway-api-validating-admission-policy.yaml
+    apiVersion: admissionregistration.k8s.io/v1
+    kind: ValidatingAdmissionPolicyBinding
+    metadata:
+      name: gateway.cilium.io
+    spec:
+      policyName: gateway.cilium.io
+      validationActions: [Deny]
+      matchResources:
+        resourceRules:
+          - apiGroups: ["gateway.networking.k8s.io"]
+            apiVersions: ["v1"]
+            resources: ["gateways"]
+            operations: ["CREATE", "UPDATE"]
 ---
 apiVersion: addons.cluster.x-k8s.io/v1beta2
 kind: ClusterResourceSet

@@ -5,9 +5,8 @@
 #   helm template cilium ./cilium-1.20.5.tgz \
 #     --namespace kube-system -f cilium-values.yaml
 kubeProxyReplacement: true
-# kube-proxy is disabled in the kubeadm config (KCP
-# clusterConfiguration.proxy.disabled), so Cilium is the only
-# service datapath. Agents reach the apiserver directly at the
+# kube-proxy never installs (kubeadm init skips its addon
+# phase — decision 36), so Cilium is the only service datapath. Agents reach the apiserver directly at the
 # control plane's pinned private IP (decision 20) — every node
 # is attached to the cluster private network (decision 26).
 k8sServiceHost: 10.0.0.10
@@ -23,6 +22,15 @@ operator:
   replicas: 1
 gatewayAPI:
   enabled: true
+  # Pin the GatewayClass render ON. The chart default is 'auto',
+  # which renders the class only when the renderer can see
+  # gateway.networking.k8s.io/v1/GatewayClass in the cluster's API
+  # capabilities — an offline `helm template` (how this CRS manifest
+  # is built) cannot, so 'auto' silently drops the GatewayClass and
+  # the chart's ValidatingAdmissionPolicy. Learned live 2026-11-29:
+  # the class had to be hand-applied to the first cluster.
+  gatewayClass:
+    create: "true"
   # No cloud LB exists on Verda and public IPs are fabric NAT,
   # so the Gateway binds directly on the host network of the
   # labeled node (the CPU worker) at the listener port.
