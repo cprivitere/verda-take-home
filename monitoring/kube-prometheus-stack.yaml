@@ -67,11 +67,40 @@ spec:
         podMonitorSelectorNilUsesHelmValues: false
         ruleSelectorNilUsesHelmValues: false
     # --- Alertmanager ----------------------------------------------
-    # Enabled so alerts have somewhere to land and be inspected
-    # (Alertmanager UI / Grafana). No external receivers are
-    # configured for the demo — in production this is where a
-    # PagerDuty/Slack webhook goes, via a Secret-backed config.
+    # Alerts leave the cluster via ntfy (push notifications).
+    # ntfy understands Alertmanager's webhook payload natively
+    # with ?template=alertmanager, so no adapter service is
+    # needed: Alertmanager POSTs, ntfy formats and pushes.
+    # The topic name is a bearer capability — anyone who knows
+    # it can read or post to the topic. It lives in this
+    # (private) repo deliberately for the demo; the payload is
+    # only alert names and summaries, and the topic is
+    # abandoned after the submission. Production: an
+    # authenticated receiver (PagerDuty/Slack/self-hosted ntfy
+    # with tokens) with the credential in a Secret.
     alertmanager:
+      config:
+        global:
+          resolve_timeout: 5m
+        route:
+          group_by: ["alertname", "namespace"]
+          group_wait: 10s
+          group_interval: 5m
+          repeat_interval: 1h
+          receiver: "ntfy"
+          routes:
+            - receiver: "ntfy-critical"
+              matchers:
+                - severity = "critical"
+        receivers:
+          - name: "ntfy"
+            webhook_configs:
+              - url: "https://ntfy.sh/verda-demo-alerts-dc099001dc9a7553?template=alertmanager"
+                send_resolved: true
+          - name: "ntfy-critical"
+            webhook_configs:
+              - url: "https://ntfy.sh/verda-demo-alerts-dc099001dc9a7553?template=alertmanager&priority=high&tags=rotating_light"
+                send_resolved: true
       alertmanagerSpec:
         resources:
           requests:
