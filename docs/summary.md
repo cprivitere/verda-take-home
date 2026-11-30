@@ -99,15 +99,33 @@ than where the value is actually used.
   requires: nodes patch, secrets get). In-cluster, the demo uses the
   various charts default RBACs. A production pass would scope the monitoring
   and GitOps service accounts down and audit the CRS-delivered
-  Cilium permissions.
-- **Secrets:** the demo's two credentials are deliberate and
-  documented as demo-grade: the vLLM API key lives in a Secret
-  created out-of-band (never in git) and Grafana's password is a
-  known demo value. The production design (decision 8) is External
-  Secrets backed by a real secret store (doppler, 1password, vault, etc).
+  Cilium permissions. Reviewers get a dedicated read-only
+  ServiceAccount (scripts/reviewer-access.yaml); the admin
+  kubeconfig is not shared, because on the management cluster it
+  could read the provider's cloud credential.
+- **Secrets:** the demo's credentials are deliberate and
+  documented as demo-grade: the vLLM API key and the TLS private
+  key live in Secrets created out-of-band (never in git), and
+  Grafana's password is a known demo value. The production design
+  (decision 8) is External Secrets backed by a real secret store (doppler, 1password, vault, etc).
 - **Network policies:** Cilium enforces a CiliumNetworkPolicy on the
   workload: ingress only from the Gateway and the
-  host; egress only DNS and HTTPS.
+  host; egress only DNS and HTTPS. Grafana has the same shape:
+  ingress only from the Gateway, the host, and Prometheus;
+  egress only to its two datasources and DNS. Prometheus and
+  Alertmanager are not exposed at all — Grafana is their public
+  face, and Alertmanager's API can silence alerts.
+- **TLS:** both Gateways terminate HTTPS with a self-signed
+  certificate for the front-door IP. The warning a client gets
+  is accepted for a demo; production is a real domain with
+  cert-manager-issued certificates.
+- **Pod hardening:** the workload pod runs with privilege
+  escalation disabled, all Linux capabilities dropped, and the
+  default seccomp profile. The workload, monitoring, and
+  GPU-operator namespaces carry Pod Security Standards labels
+  in audit and warn mode at the baseline level. Enforce mode
+  waits on images that can run as non-root, which the vLLM
+  image cannot today.
 - **Workload isolation:** The GPU workload is the cluster's only
   tenant workload, with the model cache on a node-local PVC and its
   network surface fenced by the policy above. In production we'd probably want to do isolated clusters per tenant. Namespace level isolation can work potentially for the control planes, but ideally we'd have their real data on separate clusters with their own private networks and GPU/worker nodes.
@@ -126,8 +144,9 @@ than where the value is actually used.
   patch the upstream repo currently serves. It never caused a rollout, but
   declared and installed versions should not be able to drift.
 - **Implement External Secrets (decision 8)** instead of documenting
-  it, and put TLS plus a stable address on the front door — today
-  it is plain HTTP on a worker's public IP.
+  it. Replace the self-signed TLS certificate and the worker-IP
+  address with a real domain, cert-manager-issued certificates,
+  and a stable front-door address.
 - **Seed Flux from the CRS**  so a born cluster
   includes its GitOps engine, requires a solution for the git credential.
 - **One namespace per cluster on the management plane** both demo clusters share `default`, and every management
@@ -160,8 +179,8 @@ by me. Concretely:
   and GatewayClass mistakes described above, an invented CLI flag
   and image tag early on (both caught by verification before use),
   and a truncated decision-log push that had to be repaired. Those
-  mistakes became standing checks for the rest of the project. The agent now always
-  verifies flags against the tool itself, tags against the registry,
+  mistakes became standing checks for the rest of the project:
+  verify flags against the tool itself, tags against the registry,
   rendered manifests against the kinds they should contain, and the
   remote state after every push. The full tally is in the AI-use log
   maintained alongside this repo.

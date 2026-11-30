@@ -38,7 +38,12 @@ provider-created network and a public address. All of them:
 
 - **What it is:** vLLM serving Qwen2.5-7B-Instruct (chat + tool
   calling) on the GPU node, exposed through the Cilium Gateway.
-- **Front door:** `http://95.133.255.85:8000`
+- **Front door:** `https://95.133.255.85:8000`
+  HTTPS is terminated at the Gateway with a self-signed
+  certificate for this IP address, so curl needs `-k` and a
+  browser will warn. That is
+  accepted for the demo; the certificate and its key were
+  created out-of-band and are not in this repo.
   The workload requires its API key, sent as
   `Authorization: Bearer <key>`. The key itself is in the
   submission email — it is deliberately not in this repo.
@@ -56,7 +61,9 @@ provider-created network and a public address. All of them:
 
 ## Grafana
 
-- **Access:** http://95.133.255.85:3000 — user `admin`, password
+- **Access:** https://95.133.255.85:3000 (same self-signed
+  certificate as the front door — expect the browser warning)
+  — user `admin`, password
   `verda-demo` (a deliberate, documented demo credential). Grafana
   has its own Cilium Gateway (grafana-gateway) on :3000; its
   login is the gate, and no kubeconfig
