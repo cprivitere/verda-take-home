@@ -61,21 +61,15 @@ spec:
     # egress the sidecar's calls time out, it exits after its
     # retries, and no dashboard ever loads - observed live
     # Nov 30, 2026 (the sidecar crash-looped 128 times).
-    - toServices:
-        - k8sService:
-            serviceName: kubernetes
-            namespace: default
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    # The rule above names the kubernetes Service, but in
-    # this topology that Service's only endpoint is the
-    # control plane's node address (10.0.0.10:6443), and the
-    # toServices rule alone did not admit the sidecar's calls
-    # (observed live Nov 30, 2026). The kube-apiserver entity
-    # is Cilium's handle for the API server endpoint,
-    # wherever it lives.
+    # A toServices rule naming the kubernetes Service was
+    # tried first and matched nothing: the sidecar dials the
+    # Service address, Cilium rewrites it to the Service's
+    # endpoint - here the control plane's node address
+    # (10.0.0.10:6443) - and toServices admits traffic to a
+    # Service's backend pods by identity. This Service has
+    # no backend pods; its endpoint is a node. The
+    # kube-apiserver entity is Cilium's dedicated handle
+    # for the API server endpoint, wherever it lives.
     - toEntities:
         - kube-apiserver
       toPorts:
