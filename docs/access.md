@@ -69,12 +69,8 @@ provider-created network and a public address. All of them:
   the workload panels. The stock kube-prometheus-stack dashboards
   (Kubernetes / Compute Resources and friends) are there too.
 - **Alerts:** `LLMChatUnavailable` (workload down 5m),
-  `GPUHighTemperature`, and `DCGMExporterDown` deliver to a public
-  ntfy topic — subscribe at
-  https://ntfy.sh/verda-demo-alerts-dc099001dc9a7553 to watch them.
-  Scaling the workload to zero from git fires the first one within
-  about six minutes; that fire/resolve cycle is the requirement-4
-  proof and is safe to repeat.
+  `GPUHighTemperature`, and `DCGMExporterDown` — see Alerts
+  below for the live feed and how to watch them fire.
 
 ## Alerts
 
