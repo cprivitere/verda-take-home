@@ -13,6 +13,9 @@ well-understood solution beats a large complicated one.
 
 - `platform/` — cluster bootstrap config, NVIDIA GPU Operator (Helm values /
   manifests), platform components.
+- `clusters/` — the Cluster API definitions of both clusters, applied to
+  the management cluster; `clusters/verda-demo/` also holds the Flux wiring
+  for the demo cluster's GitOps syncs.
 - `workload/` — the GPU workload (deployed and updated through Kubernetes).
 - `gitops/` — GitOps configuration (Argo CD / Flux) for platform + workload.
 - `scripts/` — bootstrap and operational scripts.
