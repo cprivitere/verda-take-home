@@ -44,9 +44,11 @@ provider-created network and a public address. All of them:
   submission email — it is deliberately not in this repo.
   Try it: `GET /v1/models`, then `POST /v1/chat/completions`.
   Without the key you get a 401 — that is the intended behavior.
-- **Fallback path:** `kubectl -n default port-forward svc/llm-chat
-  8000:8000`, then the same endpoints on `localhost:8000` (the API
-  key still applies).
+- **Fallback path (operator only):** `kubectl -n default
+  port-forward svc/llm-chat 8000:8000`, then the same endpoints on
+  `localhost:8000` (the API key still applies). The reviewer
+  kubeconfig cannot port-forward; the front door above is the
+  reviewer path.
 - **Verify it's on the GPU:** the Grafana GPU dashboard (below) shows
   utilization / memory climbing while a completion runs, and
   `kubectl describe node <gpu-node>` shows `nvidia.com/gpu`
@@ -54,12 +56,15 @@ provider-created network and a public address. All of them:
 
 ## Grafana
 
-- **Access:** `kubectl -n monitoring port-forward
-  svc/kube-prometheus-stack-grafana 3000:80`, then
-  http://localhost:3000 — user `admin`, password `verda-demo`
-  (a deliberate, documented demo credential).
+- **Access:** http://95.133.255.85:3000 — user `admin`, password
+  `verda-demo` (a deliberate, documented demo credential). Grafana
+  is exposed through the same Cilium Gateway as the workload, on
+  its own listener; Grafana's login is the gate, and no kubeconfig
+  is needed. (With cluster access, the port-forward route also
+  works: `kubectl -n monitoring port-forward
+  svc/kube-prometheus-stack-grafana 3000:80`.)
 - **Dashboard:** the GPU dashboard provisioned from this repo
-  (`gitops/monitoring-extras`) — DCGM GPU utilization, temperature,
+  (`monitoring-extras`) — DCGM GPU utilization, temperature,
   framebuffer memory, and board power for the GPU node, alongside
   the workload panels. The stock kube-prometheus-stack dashboards
   (Kubernetes / Compute Resources and friends) are there too.
@@ -70,3 +75,15 @@ provider-created network and a public address. All of them:
   Scaling the workload to zero from git fires the first one within
   about six minutes; that fire/resolve cycle is the requirement-4
   proof and is safe to repeat.
+
+## Alerts
+
+- **Live feed:** https://ntfy.sh/verda-demo-alerts-dc099001dc9a7553
+  — Alertmanager delivers firing and resolved alerts here. Anyone
+  holding the topic name can read it; the unguessable suffix is
+  the only access control, which is a deliberate demo tradeoff.
+  The topic is abandoned after the review.
+- **Prometheus and Alertmanager are not exposed.** Grafana is
+  their public face (it reads Prometheus as a datasource), and
+  Alertmanager's API can silence alerts, so it stays in-cluster
+  on purpose.
