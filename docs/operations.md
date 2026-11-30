@@ -110,3 +110,11 @@ fixed the route attachments on paper but not the answering in practice. The fix 
 its own Gateway (grafana-gateway), the workload's Gateway went back to one listener and one route, and repeated probes
 then answered the same way every time. One Gateway per service is the shape that behaves the way the objects say it
 should.
+
+## Two failures found after submission (Nov 30)
+
+**The dashboards that never loaded:**
+Grafana's dashboards are ConfigMaps. A sidecar in the Grafana pod watches the Kubernetes API for them and writes them where Grafana reads them. The Grafana CiliumNetworkPolicy allowed egress to DNS, Prometheus, and Alertmanager, but not the API Server. Every sidecar call timed out. It crash-looped hundreds of times, and no dashboard loaded into Grafana. The fix is to add an egress rule to the API server, but the obvious form of it did not work. The sidecar dials the kubernetes Service address. Cilium, which replaces kube-proxy here, rewrites that to the Service's endpoint which here is the control plane's node address, 10.0.0.10:6443. A toServices rule admits traffic to a Service's backend pods, by identity. This Service has no backend pods its endpoint is a node, so the rule validated, installed, and matched nothing. Instead, Cilium has a dedicated  kube-apiserver destination for this usage. Once I used that it came right up.
+
+**Prometheus volume pinned to a dead node:**
+Prometheus sat Pending for 15 hours after the Nov 29 rebuild. Its local-path PVC had bound to the original CPU worker. That worker was replaced during the rebuild, and the volume's node affinity named a node that no longer exists. The data was already gone with the old node's disk. Deleting the PVC let the StatefulSet re-provision it on the current worker. The llm-chat model PVC failed the same way on the GPU node the same morning.
