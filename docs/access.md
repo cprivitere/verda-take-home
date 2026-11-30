@@ -23,7 +23,7 @@ provider-created network and a public address. All of them:
 | --- | --- | --- | --- |
 | Endpoint proxy | 10.0.0.2 | 95.133.255.226 | The Kubernetes API endpoint on :6443 — the kubeconfig points here |
 | Control plane | 10.0.0.10 | 95.133.255.240 | Assigned, but the apiserver is reached through the proxy, not directly |
-| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000 (the Cilium Gateway) |
+| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000 and Grafana on :3000 (the Cilium Gateways) |
 | GPU worker | 10.0.0.1 | 95.133.255.63 | Assigned; the workload is reached through the front door, not here |
 
 **verda-mgmt** (the management cluster):
@@ -38,9 +38,12 @@ provider-created network and a public address. All of them:
 
 - **What it is:** vLLM serving Qwen2.5-7B-Instruct (chat + tool
   calling) on the GPU node, exposed through the Cilium Gateway.
-- **Front door:** `https://95.133.255.85:8000`
-  HTTPS is terminated at the Gateway with a self-signed
-  certificate for this IP address, so curl needs `-k` and a
+- **Front door:** `https://llm.figarocastle.org:8000`
+  The name is published by external-dns (in this repo) to the
+  CPU worker's public address, 95.133.255.85, which also works
+  directly. HTTPS is terminated at the Gateway with a
+  self-signed certificate covering both service names and that
+  IP address, so curl needs `-k` and a
   browser will warn. That is
   accepted for the demo; the certificate and its key were
   created out-of-band and are not in this repo.
@@ -61,8 +64,9 @@ provider-created network and a public address. All of them:
 
 ## Grafana
 
-- **Access:** https://95.133.255.85:3000 (same self-signed
-  certificate as the front door — expect the browser warning)
+- **Access:** https://grafana.figarocastle.org:3000 (same self-signed
+  certificate as the front door — expect the browser warning;
+  the raw front-door address, 95.133.255.85:3000, works too)
   — user `admin`, password
   `verda-demo` (a deliberate, documented demo credential). Grafana
   has its own Cilium Gateway (grafana-gateway) on :3000; its
