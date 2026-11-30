@@ -37,7 +37,13 @@ metadata:
   namespace: default
 spec:
   parentRefs:
+    # sectionName pins this route to the :8000 listener. Without
+    # it the route attaches to EVERY listener on the Gateway —
+    # when the grafana listener was added, this route attached to
+    # it too (attachedRoutes: 2) and the two backends took turns
+    # answering :3000.
     - name: llm-gateway
+      sectionName: http
   rules:
     - backendRefs:
         - name: llm-chat
