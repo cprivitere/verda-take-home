@@ -2,7 +2,15 @@
 
 ## Day-2 operations
 
-- **Cluster health:** TBD (commands / dashboards you actually used)
+- **Cluster health:** from the management cluster —
+  `clusterctl describe cluster <name>` (the whole object tree in one
+  view), `kubectl get machines,verdamachines -A` (phase + "Instance
+  is running"), and the CAPVE manager log for provisioning errors
+  (capacity 503s surface there first). Inside the workload cluster:
+  `kubectl get nodes`, `cilium status` (agent, KubeProxyReplacement,
+  Hubble), and Grafana for everything below the node level. Cloud
+  side, the Verda console/API is the ground truth for instance state
+  — CAPI conditions are a view, not the fact.
 - **GPU health:** `nvidia-smi`, `kubectl describe node` (GPU capacity /
   allocatable), DCGM metrics in Grafana
 - **GitOps:** sync status, how a change is promoted, how to roll back
@@ -94,3 +102,48 @@
   with. Resolution: the provider builds the endpoint itself — a
   private network plus a small HAProxy proxy instance whose public
   address is published as the endpoint before any machine exists.
+
+## Three more failures from the Nov 29 rebuild
+
+**The worker that was never going to arrive.** The demo CPU
+worker's creates failed with Verda 503s (no private-network
+capacity) for about 90 minutes, and then a create succeeded — and
+Verda discontinued the instance before it was placed. It never
+got an IP, a network, or a volume. It was an on-demand instance,
+not a spot. The provider treats `discontinued` as a terminal
+failure and never recreates the Machine, which is the designed
+behavior for spot preemption; so the Machine sat failed while
+everyone assumed the retries were still running. Deleting the
+Machine let the MachineSet replace it, and the replacement came
+up clean. Two lessons: check the Machine's conditions before
+assuming anything is still retrying, and `discontinued` is not
+spot-only — Verda can hand it to an on-demand instance that never
+placed.
+
+**The provider that could no longer log in.** While that delete
+was in flight, every CAPVE reconcile started failing with
+"Refresh token is expired or invalid" from the token call. The
+same credentials worked interactively from a workstation, so the
+credential was not dead; the manager's cached token state was.
+A rollout restart of the controller manager forced a fresh
+client-credentials grant and reconciliation resumed, including
+the stuck delete. The working hypothesis — not proven — is that
+Verda keeps a single live refresh chain per API client, so two
+consumers of one credential can invalidate each other. The
+production shape either way: a dedicated API credential for the
+manager, and an alert on sustained reconcile auth failures,
+because a frozen controller looks exactly like a quiet one.
+
+**The namespace that wasn't there.** The first fully GitOps
+bootstrap failed on the GPU Operator set: its HelmRelease and
+HelmRepository live in the `gpu-operator` namespace, and nothing
+created that namespace. The HelmRelease had
+`install.createNamespace: true`, but that covers the chart's
+resources at install time — the Flux objects themselves still
+need the namespace to exist before they can be applied. The gap
+was invisible for a day because the Nov 28 hand install had
+created the namespace and Flux adopted everything into it. The
+fix is a Namespace object in the set itself. The lesson is the
+same one the GatewayClass taught: any component that was ever
+installed by hand has to be re-proven from a truly fresh
+bootstrap, because adoption hides missing pieces.
