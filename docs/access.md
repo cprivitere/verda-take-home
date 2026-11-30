@@ -6,11 +6,26 @@
   itself and `verda-demo`. Get the workload cluster's kubeconfig from
   it with `clusterctl get kubeconfig verda-demo` (or ask me for the
   admin kubeconfig used throughout the build).
-- **Nodes (verda-demo):** control plane `10.0.0.10`, CPU worker
-  `10.0.0.3`, GPU worker `10.0.0.1` — all on the provider-created
-  private network; the apiserver is reached through the proxy
-  instance's public address on :6443, which the kubeconfig already
-  points at.
+
+Every instance has both a private address on its cluster's
+provider-created network and a public address. All of them:
+
+**verda-demo** (the workload cluster):
+
+| Instance | Private IP | Public IP | What the public address is for |
+| --- | --- | --- | --- |
+| Endpoint proxy | 10.0.0.2 | 95.133.255.226 | The Kubernetes API endpoint on :6443 — the kubeconfig points here |
+| Control plane | 10.0.0.10 | 95.133.255.240 | Assigned, but the apiserver is reached through the proxy, not directly |
+| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000 (the Cilium Gateway) |
+| GPU worker | 10.0.0.1 | 95.133.255.63 | Assigned; the workload is reached through the front door, not here |
+
+**verda-mgmt** (the management cluster):
+
+| Instance | Private IP | Public IP | What the public address is for |
+| --- | --- | --- | --- |
+| Endpoint proxy | 10.0.0.2 | 95.133.255.219 | The management cluster's API endpoint on :6443 |
+| Control plane | 10.0.0.10 | 95.133.255.230 | Assigned; the apiserver is reached through the proxy |
+| Worker | 10.0.0.1 | 95.133.255.40 | Assigned; nothing is exposed here |
 
 ## GPU workload
 
