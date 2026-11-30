@@ -1,14 +1,35 @@
-# Grafana's public route (companion to gateway.yaml): the
-# reviewer's path to the dashboards is the Gateway's grafana
-# listener on :3000, so checking the observability story does
-# not require a kubeconfig and a port-forward. Grafana's own
-# login (admin / the documented demo password) is the gate;
-# Prometheus and Alertmanager stay in-cluster — Grafana is
-# their public face, and Alertmanager's API can silence alerts,
-# which is not something to hand the open internet.
+# Grafana's public exposure: its OWN Gateway on :3000, so a
+# reviewer can reach the dashboards without a kubeconfig.
+# Grafana's own login (admin / the documented demo password)
+# is the gate; Prometheus and Alertmanager stay in-cluster —
+# Grafana is their public face, and Alertmanager's API can
+# silence alerts, which is not something to hand the open
+# internet.
+#
+# Why a separate Gateway instead of a second listener on
+# llm-gateway: with two listeners and two catch-all routes on
+# one Gateway, the two backends took turns answering BOTH
+# ports (a :3000 request could land on vLLM and vice versa).
+# One Gateway per service keeps them apart — and llm-gateway
+# was always the LLM's gateway anyway.
 # The backendRef crosses into the monitoring namespace, which
 # Gateway API only allows with the ReferenceGrant below.
 # Target repo path: workload/grafana-route.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: grafana-gateway
+  namespace: default
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 3000
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -16,8 +37,8 @@ metadata:
   namespace: default
 spec:
   parentRefs:
-    - name: llm-gateway
-      sectionName: grafana
+    - name: grafana-gateway
+      sectionName: http
   rules:
     - backendRefs:
         - name: kube-prometheus-stack-grafana

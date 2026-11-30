@@ -20,15 +20,6 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
-    # Grafana gets its own listener and port so a reviewer can
-    # reach it without a kubeconfig (see grafana-route.yaml).
-    # Grafana's own login is the gate.
-    - name: grafana
-      protocol: HTTP
-      port: 3000
-      allowedRoutes:
-        namespaces:
-          from: Same
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -37,11 +28,10 @@ metadata:
   namespace: default
 spec:
   parentRefs:
-    # sectionName pins this route to the :8000 listener. Without
-    # it the route attaches to EVERY listener on the Gateway —
-    # when the grafana listener was added, this route attached to
-    # it too (attachedRoutes: 2) and the two backends took turns
-    # answering :3000.
+    # sectionName pins this route to the :8000 listener: an
+    # unpinned route attaches to every listener on its Gateway.
+    # Grafana has its own Gateway (grafana-route.yaml) — one
+    # Gateway per service keeps the two apart.
     - name: llm-gateway
       sectionName: http
   rules:
