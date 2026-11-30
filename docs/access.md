@@ -50,13 +50,12 @@ Every instance has both a private address on its cluster's provider-created netw
 ## Grafana
 
 - **What it is:** the Grafana instance provisioned by the kube-prometheus-stack Helm chart (in this repo) on the CPU
-  worker, with the GPU dashboard added from this repo (`monitoring-extras`).
+  worker, with the GPU dashboard added from this repo (`platform/monitoring-extras`).
 - **Access:** <https://grafana.figarocastle.org:3000> Grafana has its own Cilium Gateway
   (grafana-gateway) on :3000; its login is the gate, and no kubeconfig is needed.
-- **Dashboard:** the GPU dashboard provisioned from this repo (`monitoring-extras`) — DCGM GPU utilization, temperature,
+- **Dashboard:** the GPU dashboard provisioned from this repo (`platform/monitoring-extras`) — DCGM GPU utilization, temperature,
   framebuffer memory, and board power for the GPU node, alongside the workload panels. The stock kube-prometheus-stack
   dashboards (Kubernetes / Compute Resources and friends) are there too.
-
 
 ## Alerts
 

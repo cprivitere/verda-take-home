@@ -19,8 +19,8 @@ Two kubeadm clusters on Verda Cloud, both created by Cluster API.
 
 ```mermaid
 flowchart TB
-    CLIENT["API client"]
-      CLIENT -->|front door: http://worker-public-IP:8000| WCPU
+    CLIENT["Gradio Chat"]
+      CLIENT -->|front door: https://chat.figarocastle.org:8443| WCPU
     HUMAN["Human operator"]
       HUMAN --> PROXYM
       HUMAN --> PROXYD

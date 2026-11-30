@@ -23,7 +23,7 @@ stack from this repo.
 
 ## Key architectural decisions
 
-See [decision log](decision-log.md) for all 38, each with the alternatives weighed. Headlines:
+See [decision log](decision-log.md) for all decisions, each with the alternatives weighed. Headlines:
 
 - **Build the provider** — no public Cluster API provider existed for Verda; so I made one.
 - **kubeadm + Flux + vLLM** — Flux for GitOps and vLLM for the GPU workload.
@@ -109,7 +109,7 @@ check done somewhere other than where the value is actually used.
 
 - **Pin package versions in the install blocks.** The cluster declares its Kubernetes version, but the nodes install
   whatever patch the upstream repo currently serves. It never caused a rollout, but declared and installed versions
-  should not be able to drift.
+  should not be able to drift.  
 - **Implement External Secrets (decision 8)** instead of documenting it. Give the front door a stable public address of
   its own instead of the CPU worker's NAT address.
 - **Seed Flux from the CRS** so a born cluster includes its GitOps engine, requires a solution for the git credential.
