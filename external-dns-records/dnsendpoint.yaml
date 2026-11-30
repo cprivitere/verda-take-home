@@ -3,7 +3,7 @@
 # DNS-only A records, with TXT companions for ownership.
 # The target is the CPU worker's public address — Verda
 # fabric NAT in front of the Gateways (:8000, :3000, and
-# :443 on the same address). If the front door ever moves,
+# :8443 on the same address). If the front door ever moves,
 # this is the one place that changes.
 # Target repo path: external-dns-records/dnsendpoint.yaml
 apiVersion: externaldns.k8s.io/v1alpha1

@@ -23,7 +23,7 @@ provider-created network and a public address. All of them:
 | --- | --- | --- | --- |
 | Endpoint proxy | 10.0.0.2 | 95.133.255.226 | The Kubernetes API endpoint on :6443 — the kubeconfig points here |
 | Control plane | 10.0.0.10 | 95.133.255.240 | Assigned, but the apiserver is reached through the proxy, not directly |
-| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000, Grafana on :3000, and the chat UI on :443 (the Cilium Gateways) |
+| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000, Grafana on :3000, and the chat UI on :8443 (the Cilium Gateways) |
 | GPU worker | 10.0.0.1 | 95.133.255.63 | Assigned; the workload is reached through the front door, not here |
 
 **verda-mgmt** (the management cluster):
@@ -65,12 +65,11 @@ provider-created network and a public address. All of them:
 
 ## Chat UI
 
-- **Access:** https://chat.figarocastle.org — a Gradio front end
+- **Access:** https://chat.figarocastle.org:8443 — a Gradio front end
   for the same vLLM service, for trying the model in a browser
   instead of with curl. It has its own Cilium Gateway
-  (chat-gateway) on :443 and the same Let's Encrypt certificate
-  as the other names, so the address needs no port suffix and
-  shows no browser warning. There is no login: the app holds
+  (chat-gateway) on :8443 and the same Let's Encrypt certificate
+  as the other names, so the address shows no browser warning. There is no login: the app holds
   the workload's API key server-side (the same demo Secret the
   workload itself uses) and calls the in-cluster Service, so
   the key is never sent to the browser. Source: the
