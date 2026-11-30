@@ -1,0 +1,27 @@
+# The platform's public names, declared once. external-dns
+# (the external-dns set) reconciles these into Cloudflare as
+# DNS-only A records, with TXT companions for ownership.
+# The target is the CPU worker's public address — Verda
+# fabric NAT in front of the Gateways (:8000, :3000, and
+# :8443 on the same address). If the front door ever moves,
+# this is the one place that changes.
+# Target repo path: platform/external-dns-records/dnsendpoint.yaml
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: front-door
+  namespace: external-dns
+spec:
+  endpoints:
+    - dnsName: llm.figarocastle.org
+      recordType: A
+      targets:
+        - 95.133.255.85
+    - dnsName: grafana.figarocastle.org
+      recordType: A
+      targets:
+        - 95.133.255.85
+    - dnsName: chat.figarocastle.org
+      recordType: A
+      targets:
+        - 95.133.255.85

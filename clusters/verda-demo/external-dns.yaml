@@ -9,7 +9,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./external-dns
+  path: ./platform/external-dns
   prune: true
   sourceRef:
     kind: GitRepository

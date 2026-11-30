@@ -14,7 +14,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./storage
+  path: ./platform/storage
   prune: true
   sourceRef:
     kind: GitRepository

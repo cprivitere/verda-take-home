@@ -1,0 +1,58 @@
+# Platform alert rules (requirement 4: at least one meaningful
+# alert; decision 5: first alerts are node health, resource
+# unavailability, failed rollouts). The kube-prometheus-stack
+# chart's built-in rule set already covers generic node and
+# deployment health; these are the rules specific to THIS
+# platform — the GPU is the scarce resource, and llm-chat is
+# the workload that matters. Lives in monitoring, where
+# Prometheus's rule selector looks.
+# Target repo path: platform/monitoring-extras/alerts.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: verda-platform
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: verda-platform
+spec:
+  groups:
+    - name: verda-gpu
+      rules:
+        # The GPU exporter vanishing means the GPU node is gone
+        # (preempted — this fired for real conditions twice on
+        # Nov 28 before this stack existed) or the exporter is
+        # broken. Either way the platform's reason to exist is
+        # not being observed, which is itself alert-worthy.
+        - alert: DCGMExporterDown
+          expr: absent(DCGM_FI_DEV_GPU_UTIL_RATIO)
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No GPU metrics for 3m — GPU node or DCGM exporter is down"
+            description: "DCGM_FI_DEV_GPU_UTIL_RATIO has been absent for 3 minutes. On this platform the likeliest cause is spot preemption of the GPU node (see decision 27/31 recovery: delete the failed Machine, re-clone, recreate the llm-models PVC)."
+        # Sustained high GPU temperature: the earliest warning
+        # that a workload is cooking the card.
+        - alert: GPUHighTemperature
+          expr: DCGM_FI_DEV_GPU_TEMP_CELSIUS > 85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "GPU temperature above 85C for 5m"
+            description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} reports {{ $value }}C. Check the workload and the node's cooling before it throttles."
+    - name: verda-workload
+      rules:
+        # The demo workload has exactly one replica on an
+        # exclusive resource; zero available replicas IS the
+        # outage signal (and a stuck rollout — decision 5's
+        # failed-rollout case — lands here too, as Nov 28's
+        # RollingUpdate deadlock would have).
+        - alert: LLMChatUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="default", deployment="llm-chat"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "llm-chat has no available replicas for 5m"
+            description: "The llm-chat deployment reports 0 available replicas. Causes seen live on Nov 28: GPU node preempted, rollout deadlocked on the single GPU (fixed with Recreate strategy), or the model still loading after a node swap."

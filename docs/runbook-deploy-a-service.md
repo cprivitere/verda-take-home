@@ -6,20 +6,21 @@ the cluster except Secrets, which are out-of-band by design.
 ## Before you start
 
 You need: a container image, the port it listens on, and a health path if it has one. Decide two things: public or
-cluster-only, and its own namespace or `default`.
+cluster-only, and its own namespace or `default`. Applications live under `apps/`; the platform's own components
+(operators, monitoring, DNS, certificates) live under `platform/`, in sets wired the same way (step 3).
 
 ## Steps
 
-1. Create a directory at the repo root named for the service, holding its manifests and a `kustomization.yaml`:
+1. Create a directory under `apps/` named for the service, holding its manifests and a `kustomization.yaml`:
    - A Deployment: one replica unless it can run more, a readiness probe on its health path. If it holds an exclusive
      resource (the GPU), set `strategy: Recreate` — a rolling update deadlocks against itself.
    - A ClusterIP Service on its port.
-   - A CiliumNetworkPolicy in the house shape (`workload/llm-chat-networkpolicy.yaml` is the worked example): ingress
+   - A CiliumNetworkPolicy in the house shape (`apps/llm-chat/llm-chat-networkpolicy.yaml` is the worked example): ingress
      from the `ingress` and `host` entities to its port; egress to DNS, plus only what the service actually calls.
 2. If it gets its own namespace, the Namespace object goes in the same directory, with the Pod Security Standards
    baseline labels every namespace here carries. A set's objects need their Namespace created by that same set — a
    namespace made by hand masks the gap until a fresh bootstrap fails.
-3. Add its Flux Kustomization definition in `clusters/verda-demo/`, named for the service: path `./<service>`,
+3. Add its Flux Kustomization definition in `clusters/verda-demo/`, named for the service: path `./apps/<service>`,
    `prune: true`, sourceRef `flux-system`. If its kinds depend on CRDs installed by a Helm chart, it needs its own set
    ordered behind that chart's set with `dependsOn` — a CRD consumer cannot share an apply with the HelmRelease that
    creates its kind.
@@ -30,16 +31,16 @@ cluster-only, and its own namespace or `default`.
 
 ## Making it public
 
-6. Give it its own Gateway — one Gateway per service, on its own port (8000 is the workload, 3000 is Grafana; pick the
-   next free one). The listener is HTTPS with `certificateRefs` pointing at the `demo-tls` Secret, like
-   `workload/gateway.yaml`. Two services sharing one Gateway took turns answering each other's ports once;
+6. Give it its own Gateway — one Gateway per service, on its own port (8000 is the LLM API, 3000 is Grafana, 8443 is
+   the chat UI; pick the next free one). The listener is HTTPS with `certificateRefs` pointing at the `demo-tls`
+   Secret, like `apps/llm-chat/gateway.yaml`. Two services sharing one Gateway took turns answering each other's ports once;
    `docs/operations.md` has the incident.
 7. Its HTTPRoute is pinned with `sectionName` to its listener. An unpinned route attaches to every listener on its
    Gateway.
 8. A new DNS name is two one-line edits:
-   - add the name to the DNSEndpoint in `external-dns-records/dnsendpoint.yaml` — external-dns publishes it to
+   - add the name to the DNSEndpoint in `platform/external-dns-records/dnsendpoint.yaml` — external-dns publishes it to
      Cloudflare;
-   - add the name to the Certificate's `dnsNames` in `cert-manager-issuers/certificate.yaml` — cert-manager reissues the
+   - add the name to the Certificate's `dnsNames` in `platform/cert-manager-issuers/certificate.yaml` — cert-manager reissues the
      certificate with the name on it. Wait for both: the Certificate reads Ready, and the name resolves from the
      authoritative nameserver.
 9. Prove it from outside the cluster: `curl https://<name>.figarocastle.org:<port>/` and check the service's own

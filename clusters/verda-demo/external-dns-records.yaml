@@ -10,7 +10,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./external-dns-records
+  path: ./platform/external-dns-records
   prune: true
   sourceRef:
     kind: GitRepository

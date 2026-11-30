@@ -12,7 +12,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./workload
+  path: ./apps/llm-chat
   prune: true
   sourceRef:
     kind: GitRepository

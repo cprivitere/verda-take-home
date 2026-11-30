@@ -11,7 +11,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./cert-manager-issuers
+  path: ./platform/cert-manager-issuers
   prune: true
   sourceRef:
     kind: GitRepository

@@ -63,7 +63,7 @@ Every instance has both a private address on its cluster's provider-created netw
   — user `admin`, password `verda-demo` (a deliberate, documented demo credential). Grafana has its own Cilium Gateway
   (grafana-gateway) on :3000; its login is the gate, and no kubeconfig is needed. (With cluster access, the port-forward
   route also works: `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80`.)
-- **Dashboard:** the GPU dashboard provisioned from this repo (`monitoring-extras`) — DCGM GPU utilization, temperature,
+- **Dashboard:** the GPU dashboard provisioned from this repo (`platform/monitoring-extras`) — DCGM GPU utilization, temperature,
   framebuffer memory, and board power for the GPU node, alongside the workload panels. The stock kube-prometheus-stack
   dashboards (Kubernetes / Compute Resources and friends) are there too.
 - **Alerts:** `LLMChatUnavailable` (workload down 5m), `GPUHighTemperature`, and `DCGMExporterDown` — see Alerts below

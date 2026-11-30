@@ -1,0 +1,47 @@
+# Requirement 6, enforced: ingress to the chat UI only
+# from the Cilium Gateway's L7 proxy (the reserved
+# "ingress" identity) and from the host (kubelet
+# probes), mirroring the workload's policy. Egress is
+# DNS, the llm-chat Service the UI fronts (named as a
+# Service, not by pod labels), and HTTPS to the world
+# - the last exists only because the pod pip-installs
+# its dependencies at start (see deployment.yaml); a
+# prebuilt image would not need it.
+# Target repo path: apps/gradio-chat/networkpolicy.yaml
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gradio-chat
+  namespace: default
+spec:
+  endpointSelector:
+    matchLabels:
+      app: gradio-chat
+  ingress:
+    - fromEntities:
+        - ingress
+    - fromEntities:
+        - host
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toServices:
+        - k8sService:
+            serviceName: llm-chat
+            namespace: default
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

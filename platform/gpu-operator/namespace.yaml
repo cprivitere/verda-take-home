@@ -1,0 +1,24 @@
+# The gpu-operator namespace, created by this Kustomization.
+# The HelmRelease and HelmRepository in this set live in this
+# namespace, so it has to be created by the same apply — the
+# HelmRelease's install.createNamespace only covers the chart's
+# own resources, not the Flux objects themselves. (The Nov 28
+# hand install created this namespace, which masked the gap
+# until the first fully GitOps bootstrap on Nov 29.)
+# Target repo path: platform/gpu-operator/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpu-operator
+  labels:
+    # Pod Security Standards: audit + warn at baseline. The
+    # GPU Operator's own pods are privileged by design (the
+    # driver and device plugin need it), so this namespace
+    # will always report violations — the labels make that
+    # visible instead of silent. Enforce is not appropriate
+    # here even in production; the operator is the documented
+    # exception.
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/audit-version: latest
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: latest

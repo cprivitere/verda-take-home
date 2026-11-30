@@ -9,7 +9,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./cert-manager
+  path: ./platform/cert-manager
   prune: true
   sourceRef:
     kind: GitRepository

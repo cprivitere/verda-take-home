@@ -14,7 +14,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m0s
-  path: ./monitoring-extras
+  path: ./platform/monitoring-extras
   prune: true
   sourceRef:
     kind: GitRepository

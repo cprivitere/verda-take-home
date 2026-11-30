@@ -1,0 +1,12 @@
+# Kustomize layer for the gradio-chat sync path: the
+# Gradio chat front end for the LLM workload. Its own
+# set, separate from the workload's, so the UI can be
+# dropped without touching the workload it fronts.
+# Target repo path: apps/gradio-chat/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - configmap.yaml
+  - deployment.yaml
+  - gateway.yaml
+  - networkpolicy.yaml

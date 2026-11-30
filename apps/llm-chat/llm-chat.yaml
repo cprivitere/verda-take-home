@@ -1,0 +1,184 @@
+# GPU workload (requirement 2): a small LLM chat inference
+# service on the GPU node, managed by Flux (the "apps"
+# Kustomization in clusters/verda-demo points here).
+# Target repo path: apps/llm-chat/llm-chat.yaml
+# NOTE: workload manifests live OUTSIDE clusters/verda-demo on
+# purpose — the bootstrap flux-system Kustomization builds that
+# whole path, so anything under it would be applied (and owned)
+# twice. Namespaces are explicit on every object: Flux's
+# server-side apply does not default them the way kubectl does.
+#
+# Decision 3: small LLM chat inference example. Runtime: vLLM's
+# OpenAI-compatible server. Model: Qwen2.5-7B-Instruct —
+# ungated on Hugging Face (no token/secret needed for the demo),
+# ~15 GB of weights in bf16, comfortable on the A100 80GB with
+# room for KV cache. Swapping the model is a one-line change to
+# the --model arg; the deployment shape doesn't change.
+#
+# The pod requests nvidia.com/gpu: 1 — it can only schedule on
+# the GPU node, which is also the allocation demonstration for
+# requirement 1. Weights download from HF Hub on first start
+# (a few minutes); /health gates readiness.
+#
+# Storage: the ~15 GB weight download does NOT go to the
+# container's ephemeral layer. A PVC (local-path provisioner)
+# is mounted at /models and HF_HOME points into it, so the
+# cache lives on a volume: not charged against the pod's
+# ephemeral-storage accounting, and it survives pod restarts
+# (no re-download on reschedule). The container still gets an
+# explicit ephemeral-storage request/limit for its remaining
+# scratch. Note the volume is on the same node disk
+# (local-path under /opt/local-path-provisioner) — this fixes
+# the accounting and the persistence, not physical capacity.
+#
+# DEMONSTRATION CHANGE (requirement 3, the Git->cluster proof):
+# the adoption commit carried this file byte-for-byte as
+# hand-applied (image :latest, no tool-calling args) so Flux
+# taking ownership was a no-op. THIS commit is the deliberate
+# change, made only in git:
+#   1. Image pinned by digest — sha256:20fdb089... is the
+#      imageID the running pod itself reported, i.e. exactly
+#      what :latest resolved to on Nov 28, 2026. The rollout
+#      therefore changes the pod spec (forcing a roll) without
+#      changing the code that runs.
+#   2. Tool calling enabled: Unsloth Studio's first session
+#      (the requirement-2 check-off) returned "auto tool
+#      choice requires --enable-auto-tool-choice and
+#      --tool-call-parser to be set". Qwen2.5's chat template
+#      uses the Hermes tool format, so the parser is hermes
+#      (vLLM docs for Qwen/Qwen2.5-*; Alibaba's launch post
+#      gives the same command line).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llm-models
+  namespace: default
+  labels:
+    app: llm-chat
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-chat
+  namespace: default
+  labels:
+    app: llm-chat
+spec:
+  replicas: 1
+  # Recreate, not RollingUpdate: the node has exactly one GPU
+  # and the device plugin allocates it exclusively, so a surged
+  # replacement pod can never schedule while the old pod holds
+  # the GPU — and with maxUnavailable 0 the controller never
+  # kills the old pod first. The first Flux-driven rollout
+  # deadlocked exactly this way (new pod Pending:
+  # Insufficient nvidia.com/gpu). For a single-replica service
+  # on an exclusive resource, kill-then-start is the correct
+  # strategy; the cost is downtime during model load, which a
+  # one-replica demo service has anyway.
+  strategy:
+    type: Recreate
+    # Explicit null, kept for intent: while this Deployment was
+    # kubectl-applied by hand, that manager owned the API
+    # server's defaulted rollingUpdate block, and flipping the
+    # type alone was rejected ("spec.strategy.rollingUpdate:
+    # Forbidden: may not be specified when strategy type is
+    # 'Recreate'", observed live Nov 28). Flux's SSA could not
+    # delete another manager's field — Chris cleared the block
+    # once with a strategic merge patch, after which Flux owns
+    # the strategy outright. The null stays as the record.
+    rollingUpdate: null
+  selector:
+    matchLabels:
+      app: llm-chat
+  template:
+    metadata:
+      labels:
+        app: llm-chat
+    spec:
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+          args:
+            - --model
+            - Qwen/Qwen2.5-7B-Instruct
+            - --gpu-memory-utilization
+            - "0.85"
+            - --max-model-len
+            - "8192"
+            - --enable-auto-tool-choice
+            - --tool-call-parser
+            - hermes
+            # Decision 33: the workload is publicly reachable via
+            # the Cilium Gateway, so the API requires a key.
+            # $(VLLM_API_KEY) is expanded by Kubernetes from the
+            # container env below (sourced from a Secret) — the
+            # key itself never appears in git. The demo Secret is
+            # created out-of-band; production sourcing is
+            # External Secrets (decision 8).
+            - --api-key
+            - $(VLLM_API_KEY)
+          env:
+            - name: HF_HOME
+              value: /models/hf
+            - name: VLLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-chat-api-key
+                  key: api-key
+          ports:
+            - containerPort: 8000
+              name: http
+          # Requirement 6 hardening: no privilege escalation, no
+          # Linux capabilities, default seccomp profile.
+          # runAsNonRoot is deliberately NOT set: the vLLM image
+          # and its model-cache ownership were not built for it,
+          # and it is named in the production path instead of
+          # being forced here.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              ephemeral-storage: 5Gi
+            limits:
+              nvidia.com/gpu: 1
+              ephemeral-storage: 10Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-chat
+  namespace: default
+  labels:
+    app: llm-chat
+spec:
+  selector:
+    app: llm-chat
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

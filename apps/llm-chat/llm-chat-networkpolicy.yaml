@@ -1,0 +1,49 @@
+# Requirement 6, enforced (decision 33): with Cilium as the CNI
+# this policy is real — the datapath drops non-matching traffic
+# (under flannel the same YAML was decoration; that limitation
+# is why the CNI was swapped). Ingress to llm-chat is allowed
+# from exactly three sources:
+#  - the reserved "ingress" identity: traffic that arrived
+#    through the Cilium Gateway's L7 proxy (Envoy);
+#  - the "host" entity: kubelet readiness probes and kubectl
+#    port-forward, which both arrive as the node itself;
+#  - the gradio-chat pods: the chat front end (the gradio-chat
+#    set) calls the Service directly, holding the workload's
+#    API key server-side; added Nov 30 with the UI.
+# Everything else — including a direct pod-to-pod curl from
+# any other workload — is dropped, which is the live enforcement
+# proof in the rebuild notes. Egress stays scoped to DNS and
+# HTTPS (the Hugging Face model download on first start).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: llm-chat
+  namespace: default
+spec:
+  endpointSelector:
+    matchLabels:
+      app: llm-chat
+  ingress:
+    - fromEntities:
+        - ingress
+    - fromEntities:
+        - host
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: default
+            app: gradio-chat
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

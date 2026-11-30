@@ -1,0 +1,10 @@
+# Kustomize layer for the apps sync path.
+# Target repo path: apps/llm-chat/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - llm-chat.yaml
+  - gateway.yaml
+  - grafana-route.yaml
+  - llm-chat-networkpolicy.yaml
