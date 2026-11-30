@@ -5,4 +5,5 @@ kind: Kustomization
 resources:
   - llm-chat.yaml
   - gateway.yaml
+  - grafana-route.yaml
   - llm-chat-networkpolicy.yaml

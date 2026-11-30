@@ -20,6 +20,15 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    # Grafana gets its own listener and port so a reviewer can
+    # reach it without a kubeconfig (see grafana-route.yaml).
+    # Grafana's own login is the gate.
+    - name: grafana
+      protocol: HTTP
+      port: 3000
+      allowedRoutes:
+        namespaces:
+          from: Same
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
