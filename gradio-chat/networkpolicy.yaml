@@ -33,7 +33,7 @@ spec:
               protocol: ANY
     - toServices:
         - k8sService:
-            name: llm-chat
+            serviceName: llm-chat
             namespace: default
       toPorts:
         - ports:
