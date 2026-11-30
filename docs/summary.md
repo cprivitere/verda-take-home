@@ -15,7 +15,7 @@ stack from this repo.
 - **verda-demo**: the workload cluster — 1 control plane, 1 CPU worker, 1 GPU worker. Cilium provides the CNI with full
   kube-proxy replacement and a Gateway API front door on the CPU worker.
 - **The GPU workload**: I have an [LLM chat](https://chat.figarocastle.org:8443) front end in Gradio routed to vLLM
-  serving Qwen2.5-7B-Instruct. Chat->vLLM communication is authenticated via an API key and are permitted via
+  serving Qwen2.5-7B-Instruct. Chat->vLLM communication is authenticated via an API key and is permitted via
   network-policy.
 - **GitOps + observability**: Flux manages the chat workload, the GPU Operator, storage, and the monitoring stack
   (kube-prometheus-stack, Grafana, DCGM exporter) from this repo; custom alerts deliver to
@@ -83,11 +83,11 @@ check done somewhere other than where the value is actually used.
   created out-of-band (never in git), the TLS key and certificate are generated and held by cert-manager, and Grafana's
   password is a known demo value. The production design (decision 8) is External Secrets backed by a real secret store
   (doppler, 1password, vault, etc).
-- **Network policies:** Cilium enforces a CiliumNetworkPolicy on the workload: ingress only from the Gateway and the
-  host; egress only DNS and HTTPS. Grafana has the same shape: ingress only from the Gateway, the host, and Prometheus;
+- **Network policies:** Cilium enforces a CiliumNetworkPolicy on the workload: ingress only from the Gateway, the host, and the chat front-end
+  pods; egress only DNS and HTTPS. Grafana has the same shape: ingress only from the Gateway, the host, and Prometheus;
   egress only to its two datasources and DNS. Prometheus and Alertmanager are not exposed at all — Grafana is their
   public face, and Alertmanager's API can silence alerts.
-- **TLS:** both Gateways terminate HTTPS with a Let's Encrypt certificate for the two service names, issued and renewed
+- **TLS:** all three Gateways terminate HTTPS with a Let's Encrypt certificate for the three service names, issued and renewed
   by cert-manager (DNS-01 via Cloudflare, decision 41). Clients get no warning on the names. The certificate does not
   cover the raw front-door IP — Let's Encrypt IP certificates cannot be DNS-validated — so the IP address stays a
   fallback that still warns.

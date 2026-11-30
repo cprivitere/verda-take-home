@@ -19,7 +19,7 @@ Every instance has both a private address on its cluster's provider-created netw
 | Endpoint proxy | 10.0.0.2   | 95.133.255.226 | The Kubernetes API endpoint on :6443 — the kubeconfig points here                                  |
 | Control plane  | 10.0.0.10  | 95.133.255.240 | Assigned, but the apiserver is reached through the proxy, not directly                             |
 | CPU worker     | 10.0.0.3   | 95.133.255.85  | The workload front door on :8000, Grafana on :3000, and the chat UI on :8443 (the Cilium Gateways) |
-| GPU worker     | 10.0.0.1   | 95.133.255.63  | Assigned; the workload is reached through the front door, not here                                 |
+| GPU worker     | 10.0.0.1   | 95.133.255.42  | Assigned; the workload is reached through the front door, not here                                 |
 
 **verda-mgmt** (the management cluster):
 
