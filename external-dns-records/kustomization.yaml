@@ -1,9 +1,0 @@
-# Kustomize layer for the external-dns-records sync path:
-# the DNSEndpoint objects external-dns publishes. Separate
-# from the controller set because the DNSEndpoint CRD is
-# installed by that set's Helm chart (dependsOn orders it).
-# Target repo path: external-dns-records/kustomization.yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - dnsendpoint.yaml

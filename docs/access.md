@@ -33,44 +33,35 @@ Every instance has both a private address on its cluster's provider-created netw
 
 - **What it is:** vLLM serving Qwen2.5-7B-Instruct (chat + tool calling) on the GPU node, exposed through the Cilium
   Gateway.
-- **Front door:** `https://llm.figarocastle.org:8000` The name is published by external-dns (in this repo) to the CPU
+- **How to Access:** `https://llm.figarocastle.org:8000` The name is published by external-dns (in this repo) to the CPU
   worker's public address, 95.133.255.85, which also works directly. HTTPS is terminated at the Gateway with a Let's
-  Encrypt certificate for the service names, issued and renewed by cert-manager (in this repo) — no browser warning, and
-  curl does not need `-k` on the name. The certificate does not cover the raw IP address (Let's Encrypt IP certificates
-  cannot be DNS-validated), so the IP form still warns; the name is the intended path. The workload requires its API
-  key, sent as `Authorization: Bearer <key>`. The key itself is in the submission email — it is deliberately not in this
-  repo. Try it: `GET /v1/models`, then `POST /v1/chat/completions`. Without the key you get a 401 — that is the intended
-  behavior.
-- **Fallback path (operator only):** `kubectl -n default port-forward svc/llm-chat 8000:8000`, then the same endpoints
-  on `localhost:8000` (the API key still applies). The reviewer kubeconfig cannot port-forward; the front door above is
-  the reviewer path.
+  Encrypt certificate for the service names, issued and renewed by cert-manager (in this repo). If you'd like to hit the
+  llm endpoint directly, you will need to use an API key, sent as `Authorization: Bearer <key>`. The key itself is in the
+  submission email. However you can just use the chat interface (below) instead.
 - **Verify it's on the GPU:** the Grafana GPU dashboard (below) shows utilization / memory climbing while a completion
   runs, and `kubectl describe node <gpu-node>` shows `nvidia.com/gpu` allocatable consumed by the llm-chat pod.
 
 ## Chat UI
 
-- **Access:** <https://chat.figarocastle.org:8443> — a Gradio front end for the same vLLM service, for trying the model
-  in a browser instead of with curl. It has its own Cilium Gateway (chat-gateway) on :8443 and the same Let's Encrypt
-  certificate as the other names, so the address shows no browser warning. There is no login: the app holds the
-  workload's API key server-side (the same demo Secret the workload itself uses) and calls the in-cluster Service, so
-  the key is never sent to the browser. Source: the `gradio-chat` set in this repo — a stock Python image that installs
-  its two pinned dependencies at start; a prebuilt image is the production shape.
+- **What it is:** a Gradio front end for the same vLLM service, for trying the model in a browser instead of with curl. It
+  has its own Cilium Gateway (chat-gateway) on :8443 and the same Let's Encrypt certificate as the other names.
+- **Access:** <https://chat.figarocastle.org:8443> — There is no login.
 
 ## Grafana
 
-- **Access:** <https://grafana.figarocastle.org:3000> (same Let's Encrypt certificate as the front door — no browser
-  warning on the name; the raw front-door address, 95.133.255.85:3000, works too but is not covered by the certificate)
-  — user `admin`, password `verda-demo` (a deliberate, documented demo credential). Grafana has its own Cilium Gateway
-  (grafana-gateway) on :3000; its login is the gate, and no kubeconfig is needed. (With cluster access, the port-forward
-  route also works: `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80`.)
-- **Dashboard:** the GPU dashboard provisioned from this repo (`platform/monitoring-extras`) — DCGM GPU utilization, temperature,
+- **What it is:** the Grafana instance provisioned by the kube-prometheus-stack Helm chart (in this repo) on the CPU
+  worker, with the GPU dashboard added from this repo (`monitoring-extras`).
+- **Access:** <https://grafana.figarocastle.org:3000> Grafana has its own Cilium Gateway
+  (grafana-gateway) on :3000; its login is the gate, and no kubeconfig is needed.
+- **Dashboard:** the GPU dashboard provisioned from this repo (`monitoring-extras`) — DCGM GPU utilization, temperature,
   framebuffer memory, and board power for the GPU node, alongside the workload panels. The stock kube-prometheus-stack
   dashboards (Kubernetes / Compute Resources and friends) are there too.
-- **Alerts:** `LLMChatUnavailable` (workload down 5m), `GPUHighTemperature`, and `DCGMExporterDown` — see Alerts below
-  for the live feed and how to watch them fire.
+
 
 ## Alerts
 
+- **What it is:** Three configured alerts alongside some other default alerts: `LLMChatUnavailable` (workload down 5m),
+  `GPUHighTemperature`, and `DCGMExporterDown`.
 - **Live feed:** https://ntfy.sh/verda-demo-alerts-dc099001dc9a7553 — Alertmanager delivers firing and resolved alerts
   here. Anyone holding the topic name can read it; the unguessable suffix is the only access control, which is a
   deliberate demo tradeoff. The topic is abandoned after the review.
