@@ -1,6 +1,6 @@
 # The front door certificate, issued by Let's Encrypt via
 # cert-manager (decision 41). It lands in the SAME demo-tls
-# Secret the two Gateways already reference — only the
+# Secret the Gateways already reference — only the
 # cert's parentage changes, from a hand-made openssl
 # self-signed cert to a publicly trusted, auto-renewed one.
 #
@@ -26,3 +26,4 @@ spec:
   dnsNames:
     - llm.figarocastle.org
     - grafana.figarocastle.org
+    - chat.figarocastle.org

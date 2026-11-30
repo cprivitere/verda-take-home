@@ -1,0 +1,25 @@
+# Flux Kustomization for the Gradio chat front end.
+# Applied by the flux-system Kustomization (bootstrap,
+# path ./clusters/verda-demo); this in turn syncs
+# ./gradio-chat. The UI fronts the llm-chat workload
+# (apps set) but is deliberately not ordered after it:
+# the UI applies and serves on its own, and only its
+# chat calls depend on the workload being up.
+# Target repo path: clusters/verda-demo/gradio-chat.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gradio-chat
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./gradio-chat
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: gradio-chat
+      namespace: default

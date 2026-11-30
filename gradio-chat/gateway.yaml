@@ -1,0 +1,47 @@
+# The chat UI's public exposure: its OWN Gateway on
+# :443, following the one-Gateway-per-service shape
+# (see workload/grafana-route.yaml for why services do
+# not share a Gateway). HTTPS is terminated with the
+# demo-tls Secret - the cert-manager-issued Let's
+# Encrypt certificate covering the llm, grafana, and
+# chat names (cert-manager-issuers set). The name
+# chat.figarocastle.org is published by external-dns
+# (external-dns-records set) to the same front-door
+# address as the other services. The UI gets the
+# port-free address on purpose: it is the one service
+# a reviewer opens cold, in a browser.
+# Target repo path: gradio-chat/gateway.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: chat-gateway
+  namespace: default
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: demo-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gradio-chat
+  namespace: default
+spec:
+  parentRefs:
+    # sectionName pins this route to the :443
+    # listener, as on the other services' Gateways.
+    - name: chat-gateway
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: gradio-chat
+          port: 7860
