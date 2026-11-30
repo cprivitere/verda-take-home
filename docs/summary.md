@@ -35,8 +35,6 @@ See [decision log](decision-log.md) for all 38, each with the alternatives weigh
   public front door instead of port-forwards.
 - **The management plane lives on Verda** — pivoted from a local kind cluster, so the provider can manage itself and the
   workload cluster and be accessed by you.
-- **Spot for the GPU, on-demand for everything else** — mitigating the unavailability of GPU instances and respecting
-  your instruction to shut them down and not use them when not explicitly needed.
 
 ## What worked
 
