@@ -1,0 +1,21 @@
+# Flux Kustomization for cert-manager (the TLS controller).
+# Applied by the flux-system Kustomization (bootstrap, path
+# ./clusters/verda-demo); this in turn syncs ./cert-manager.
+# Target repo path: clusters/verda-demo/cert-manager.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cert-manager
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./cert-manager
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager

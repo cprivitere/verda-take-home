@@ -1,0 +1,20 @@
+# Flux Kustomization for the cert-manager issuers (the
+# ClusterIssuer and the front door Certificate). dependsOn
+# cert-manager: their CRDs are installed by that set's Helm
+# chart, so these objects can only be applied after the
+# controller set is healthy.
+# Target repo path: clusters/verda-demo/cert-manager-issuers.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cert-manager-issuers
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./cert-manager-issuers
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: cert-manager
