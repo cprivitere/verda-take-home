@@ -1,0 +1,192 @@
+# verda-mgmt — the management cluster, defined for Cluster
+# API. Born from a temporary local kind cluster, then pivoted
+# into itself with clusterctl move (decision 34): it now
+# manages itself and verda-demo.
+#
+# Contents: the Cluster and its VerdaCluster, a single-node
+# KubeadmControlPlane, and one worker MachineDeployment.
+# Kubernetes v1.37.3 (decision 35). The management plane
+# runs flannel and kube-proxy — the simplest shape that
+# works; the Cilium treatment is for the workload cluster.
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: VerdaCluster
+metadata:
+  name: verda-mgmt
+  labels:
+    cluster.x-k8s.io/cluster-name: verda-mgmt
+spec:
+  location: FIN-03
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: verda-mgmt
+  labels:
+    # Selects this cluster for the flannel ClusterResourceSet
+    # (decision 23): the CRS binds on this label and applies the
+    # CNI manifest to the workload cluster at birth.
+    verda-demo/cni: flannel
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks: ["10.244.0.0/16"]
+    services:
+      cidrBlocks: ["10.96.0.0/12"]
+    serviceDomain: cluster.local
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: VerdaCluster
+    name: verda-mgmt
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KubeadmControlPlane
+    name: verda-mgmt-control-plane
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: VerdaMachineTemplate
+metadata:
+  name: verda-mgmt-cp-template
+spec:
+  template:
+    spec:
+      instanceType: CPU-TURIN.4V.16G
+      image: 26.04.cuda13.4
+      location: FIN-03
+      sshKeyIDs:
+        - 375d1304-285c-442e-8418-386038fdfb93 # cprivitere@scampertonix
+        - 2b947249-d106-4b51-b5d7-ede6336020bd # cprivitere@DESKTOP-8635292
+---
+# Worker template. NOTE: no networkID/subnetID here, deliberately —
+# per the attachment rule (provider decision 21), a worker joins a
+# private network only when its spec explicitly names one. This
+# worker is created unattached and joins through the cluster's
+# public endpoint (the proxy), which is also the flexible-join path
+# the GPU worker will use. To put a worker on the private network
+# instead, add networkID/subnetID (from the VerdaCluster status)
+# to its spec.
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: VerdaMachineTemplate
+metadata:
+  name: verda-mgmt-worker-template
+spec:
+  template:
+    spec:
+      instanceType: CPU-TURIN.4V.16G
+      image: 26.04.cuda13.4
+      location: FIN-03
+      # Decision 26: join the cluster's private network (resolved
+      # from VerdaCluster status by the provider — the IDs don't
+      # exist when this file is authored). Without attachment the
+      # worker joins via the public endpoint but cannot route to
+      # the API server's advertised private address, so flannel
+      # and in-cluster API traffic from it fail (observed Nov 28).
+      attachToClusterNetwork: true
+      sshKeyIDs:
+        - 375d1304-285c-442e-8418-386038fdfb93 # cprivitere@scampertonix
+        - 2b947249-d106-4b51-b5d7-ede6336020bd # cprivitere@DESKTOP-8635292
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KubeadmControlPlane
+metadata:
+  name: verda-mgmt-control-plane
+spec:
+  replicas: 1
+  # Declared version must match the patch the install blocks
+  # actually install: they use the pkgs.k8s.io v1.37 repo
+  # unpinned, which serves the current patch (v1.37.3 as of
+  # Nov 29, 2026). A mismatch leaves every Machine with a
+  # false UpToDate condition (the Machine controller compares
+  # node kubeletVersion to spec.version by equality) and KCP
+  # reporting RollingOut. Found live Nov 29 (decision 35).
+  version: v1.37.3
+  machineTemplate:
+    metadata:
+      annotations:
+        # PoC-scoped (decision 24): skip the node drain when this
+        # control-plane machine is deleted. A single-node control
+        # plane has no etcd quorum to protect — member handling is
+        # the kcp-cleanup pre-terminate hook's job, not the
+        # drain's — and without a CNI installed the drain can wait
+        # forever on pods that cannot finish terminating. NOT a
+        # blanket production pattern; see decision 24.
+        machine.cluster.x-k8s.io/exclude-node-draining: "true"
+    spec:
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: VerdaMachineTemplate
+        name: verda-mgmt-cp-template
+  kubeadmConfigSpec:
+    preKubeadmCommands:
+      - apt-get update
+      - apt-get install -y apt-transport-https ca-certificates curl gpg
+      - install -m 0755 -d /etc/apt/keyrings && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && chmod a+r /etc/apt/keyrings/docker.asc
+      - echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu resolute stable' > /etc/apt/sources.list.d/docker.list
+      - apt-get update && apt-get install -y containerd.io
+      - mkdir -p /etc/containerd && containerd config default > /etc/containerd/config.toml
+      - sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+      # restart, not just enable: the package auto-starts containerd
+      # before this config (and the CNI plugins) exist, and a daemon
+      # started that early runs without its CRI plugin loaded.
+      - systemctl enable containerd && systemctl restart containerd
+      - printf 'overlay\nbr_netfilter\n' > /etc/modules-load.d/k8s.conf && modprobe overlay && modprobe br_netfilter
+      - printf 'net.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\nnet.ipv4.ip_forward = 1\n' > /etc/sysctl.d/k8s.conf && sysctl --system
+      - swapoff -a || true
+      - mkdir -p /etc/apt/keyrings && curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+      - echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /' > /etc/apt/sources.list.d/kubernetes.list
+      - apt-get update && apt-get install -y kubelet kubeadm kubectl && apt-mark hold kubelet kubeadm kubectl
+      - systemctl enable kubelet
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfigTemplate
+metadata:
+  name: verda-mgmt-worker-config
+spec:
+  template:
+    spec:
+      preKubeadmCommands:
+        - apt-get update
+        - apt-get install -y apt-transport-https ca-certificates curl gpg
+        - install -m 0755 -d /etc/apt/keyrings && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && chmod a+r /etc/apt/keyrings/docker.asc
+        - echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu resolute stable' > /etc/apt/sources.list.d/docker.list
+        - apt-get update && apt-get install -y containerd.io
+        - mkdir -p /etc/containerd && containerd config default > /etc/containerd/config.toml
+        - sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+        # restart, not just enable: the package auto-starts containerd
+        # before this config (and the CNI plugins) exist, and a daemon
+        # started that early runs without its CRI plugin loaded.
+        - systemctl enable containerd && systemctl restart containerd
+        - printf 'overlay\nbr_netfilter\n' > /etc/modules-load.d/k8s.conf && modprobe overlay && modprobe br_netfilter
+        - printf 'net.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\nnet.ipv4.ip_forward = 1\n' > /etc/sysctl.d/k8s.conf && sysctl --system
+        - swapoff -a || true
+        - mkdir -p /etc/apt/keyrings && curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+        - echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /' > /etc/apt/sources.list.d/kubernetes.list
+        - apt-get update && apt-get install -y kubelet kubeadm kubectl && apt-mark hold kubelet kubeadm kubectl
+        - systemctl enable kubelet
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: verda-mgmt-md-0
+spec:
+  clusterName: verda-mgmt
+  replicas: 1
+  selector:
+    matchLabels:
+      pool: worker
+  template:
+    metadata:
+      labels:
+        pool: worker
+    spec:
+      clusterName: verda-mgmt
+      version: v1.37.3
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: verda-mgmt-worker-config
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: VerdaMachineTemplate
+        name: verda-mgmt-worker-template
