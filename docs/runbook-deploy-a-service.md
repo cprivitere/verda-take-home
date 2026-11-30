@@ -31,19 +31,19 @@ cluster-only, and its own namespace or `default`. Applications live under `apps/
 
 ## Making it public
 
-6. Give it its own Gateway — one Gateway per service, on its own port (8000 is the LLM API, 3000 is Grafana, 8443 is
+1. Give it its own Gateway — one Gateway per service, on its own port (8000 is the LLM API, 3000 is Grafana, 8443 is
    the chat UI; pick the next free one). The listener is HTTPS with `certificateRefs` pointing at the `demo-tls`
    Secret, like `apps/llm-chat/gateway.yaml`. Two services sharing one Gateway took turns answering each other's ports once;
    `docs/operations.md` has the incident.
-7. Its HTTPRoute is pinned with `sectionName` to its listener. An unpinned route attaches to every listener on its
+2. Its HTTPRoute is pinned with `sectionName` to its listener. An unpinned route attaches to every listener on its
    Gateway.
-8. A new DNS name is two one-line edits:
+3. A new DNS name is two one-line edits:
    - add the name to the DNSEndpoint in `platform/external-dns-records/dnsendpoint.yaml` — external-dns publishes it to
      Cloudflare;
    - add the name to the Certificate's `dnsNames` in `platform/cert-manager-issuers/certificate.yaml` — cert-manager reissues the
      certificate with the name on it. Wait for both: the Certificate reads Ready, and the name resolves from the
      authoritative nameserver.
-9. Prove it from outside the cluster: `curl https://<name>.figarocastle.org:<port>/` and check the service's own
+4. Prove it from outside the cluster: `curl https://<name>.figarocastle.org:<port>/` and check the service's own
    response (or its auth response). The public address is Verda fabric NAT to the gateway node; every Gateway port bound
    there so far is forwarded.
 
