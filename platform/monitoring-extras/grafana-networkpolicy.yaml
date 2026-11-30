@@ -3,8 +3,10 @@
 # reserved "ingress" identity), the host (kubelet probes), and
 # Prometheus (which scrapes Grafana's own /metrics). Egress
 # only to its two datasources — Prometheus and Alertmanager,
-# both in this namespace — and DNS. Everything else is
-# dropped by the Cilium datapath.
+# both in this namespace — the Kubernetes API (the dashboard
+# sidecar in the same pod watches it for dashboard
+# ConfigMaps), and DNS. Everything else is dropped by the
+# Cilium datapath.
 # Target repo path: platform/monitoring-extras/grafana-networkpolicy.yaml
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -52,4 +54,18 @@ spec:
       toPorts:
         - ports:
             - port: "9093"
+              protocol: TCP
+    # The dashboard sidecar watches the Kubernetes API for
+    # ConfigMaps labeled grafana_dashboard=1 and writes them
+    # where Grafana's provisioning reads them. Without API
+    # egress the sidecar's calls time out, it exits after its
+    # retries, and no dashboard ever loads - observed live
+    # Nov 30, 2026 (the sidecar crash-looped 128 times).
+    - toServices:
+        - k8sService:
+            serviceName: kubernetes
+            namespace: default
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP

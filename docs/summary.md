@@ -85,7 +85,7 @@ check done somewhere other than where the value is actually used.
   (doppler, 1password, vault, etc).
 - **Network policies:** Cilium enforces a CiliumNetworkPolicy on the workload: ingress only from the Gateway, the host, and the chat front-end
   pods; egress only DNS and HTTPS. Grafana has the same shape: ingress only from the Gateway, the host, and Prometheus;
-  egress only to its two datasources and DNS. Prometheus and Alertmanager are not exposed at all — Grafana is their
+  egress only to its two datasources, the Kubernetes API (for the dashboard sidecar), and DNS. Prometheus and Alertmanager are not exposed at all — Grafana is their
   public face, and Alertmanager's API can silence alerts.
 - **TLS:** all three Gateways terminate HTTPS with a Let's Encrypt certificate for the three service names, issued and renewed
   by cert-manager (DNS-01 via Cloudflare, decision 41). Clients get no warning on the names. The certificate does not
