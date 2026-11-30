@@ -134,6 +134,29 @@ production shape either way: a dedicated API credential for the
 manager, and an alert on sustained reconcile auth failures,
 because a frozen controller looks exactly like a quiet one.
 
+It happened again the same evening, this time blocking the GPU
+node's scale-to-zero delete. The restart recovered it again, and
+the SDK's auth code then settled the mechanism. The SDK renews an
+expired access token with its stored refresh token. When Verda
+rejects that refresh, the SDK returns the error and never falls
+back to a fresh client-credentials grant, even though it holds
+the credentials and the API accepts that grant at any time. One
+rejection therefore poisons every later call in the process,
+which is why only a restart recovered it. Why Verda rejected the
+refresh is still not proven; the shared-chain hypothesis above
+remains a hypothesis about the trigger, not the mechanism.
+
+The fix shipped in provider v0.1.1 the same evening. Every Verda
+API call in the provider's cloud client now goes through a
+helper: on an authentication failure it forces a fresh
+client-credentials grant and retries the call once, so the
+manager heals itself inside a single reconcile. A unit test
+reproduces the freeze against a mock Verda API — a short-lived
+first token, then a rejected refresh — and shows the client
+recovering through the fallback grant. The management cluster
+was upgraded to v0.1.1 that evening. On v0.1.0, the rollout
+restart remains the workaround.
+
 **The namespace that wasn't there.** The first fully GitOps
 bootstrap failed on the GPU Operator set: its HelmRelease and
 HelmRepository live in the `gpu-operator` namespace, and nothing
