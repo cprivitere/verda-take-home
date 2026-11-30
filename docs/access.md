@@ -23,7 +23,7 @@ provider-created network and a public address. All of them:
 | --- | --- | --- | --- |
 | Endpoint proxy | 10.0.0.2 | 95.133.255.226 | The Kubernetes API endpoint on :6443 — the kubeconfig points here |
 | Control plane | 10.0.0.10 | 95.133.255.240 | Assigned, but the apiserver is reached through the proxy, not directly |
-| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000 and Grafana on :3000 (the Cilium Gateways) |
+| CPU worker | 10.0.0.3 | 95.133.255.85 | The workload front door on :8000, Grafana on :3000, and the chat UI on :443 (the Cilium Gateways) |
 | GPU worker | 10.0.0.1 | 95.133.255.63 | Assigned; the workload is reached through the front door, not here |
 
 **verda-mgmt** (the management cluster):
@@ -42,7 +42,7 @@ provider-created network and a public address. All of them:
   The name is published by external-dns (in this repo) to the
   CPU worker's public address, 95.133.255.85, which also works
   directly. HTTPS is terminated at the Gateway with a
-  Let's Encrypt certificate for the two service names, issued
+  Let's Encrypt certificate for the service names, issued
   and renewed by cert-manager (in this repo) — no browser
   warning, and curl does not need `-k` on the name. The
   certificate does not cover the raw IP address (Let's
@@ -62,6 +62,21 @@ provider-created network and a public address. All of them:
   utilization / memory climbing while a completion runs, and
   `kubectl describe node <gpu-node>` shows `nvidia.com/gpu`
   allocatable consumed by the llm-chat pod.
+
+## Chat UI
+
+- **Access:** https://chat.figarocastle.org — a Gradio front end
+  for the same vLLM service, for trying the model in a browser
+  instead of with curl. It has its own Cilium Gateway
+  (chat-gateway) on :443 and the same Let's Encrypt certificate
+  as the other names, so the address needs no port suffix and
+  shows no browser warning. There is no login: the app holds
+  the workload's API key server-side (the same demo Secret the
+  workload itself uses) and calls the in-cluster Service, so
+  the key is never sent to the browser. Source: the
+  `gradio-chat` set in this repo — a stock Python image that
+  installs its two pinned dependencies at start; a prebuilt
+  image is the production shape.
 
 ## Grafana
 
