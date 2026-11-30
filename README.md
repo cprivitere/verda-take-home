@@ -4,9 +4,6 @@ Senior Platform Engineer take-home for Verda (brief received Nov 25, 2026; submi
 Kubernetes-based GPU platform on Verda Cloud demonstrating platform engineering, GPU operations, GitOps, observability,
 security, and production-minded architecture.
 
-**Guiding principle (from the brief):** quality of design, automation, operational thinking, and tradeoffs over number
-of components. A smaller, well-understood solution beats a large complicated one.
-
 ## Documentation
 
 - [Access](docs/access.md) for access instructions.
