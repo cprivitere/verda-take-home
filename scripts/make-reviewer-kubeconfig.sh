@@ -28,8 +28,11 @@ add_cluster() {
   token="$(kubectl --kubeconfig="$admin" -n kube-system get secret reviewer-token -o jsonpath='{.data.token}' | base64 -d)"
   ca="$(kubectl --kubeconfig="$admin" config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')"
   kubectl config --kubeconfig="$OUT" set-cluster "$name" --server="$server" --certificate-authority=<(echo "$ca" | base64 -d) --embed-certs=true >/dev/null
-  kubectl config --kubeconfig="$OUT" set-credentials reviewer --token="$token" >/dev/null
-  kubectl config --kubeconfig="$OUT" set-context "$name" --cluster="$name" --user=reviewer >/dev/null
+  # One user entry per cluster: the two clusters' reviewer
+  # tokens differ, so a shared user name would keep only the
+  # last token written and strand the other context.
+  kubectl config --kubeconfig="$OUT" set-credentials "reviewer-$name" --token="$token" >/dev/null
+  kubectl config --kubeconfig="$OUT" set-context "$name" --cluster="$name" --user="reviewer-$name" >/dev/null
   echo "added context: $name"
 }
 
@@ -37,4 +40,4 @@ rm -f "$OUT"
 add_cluster verda-demo "$DEMO_SERVER" "$1"
 add_cluster verda-mgmt "$MGMT_SERVER" "$2"
 kubectl config --kubeconfig="$OUT" use-context verda-demo >/dev/null
-echo "wrote $OUT (contexts: verda-demo, verda-mgmt; user: reviewer, read-only)"
+echo "wrote $OUT (contexts: verda-demo, verda-mgmt; users: reviewer-verda-demo, reviewer-verda-mgmt; read-only)"
