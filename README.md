@@ -5,9 +5,9 @@ submission due ~Dec 2, 2026). Build a small Kubernetes-based GPU platform on
 Verda Cloud demonstrating platform engineering, GPU operations, GitOps,
 observability, security, and production-minded architecture.
 
-**Guiding principle (from the brief):** quality of design, automation,
-operational thinking, and tradeoffs over number of components. A smaller,
-well-understood solution beats a large complicated one.
+## Access
+
+  See the [access doc](docs/access.md) for access instructions.
 
 ## Layout
 
@@ -37,8 +37,6 @@ well-understood solution beats a large complicated one.
   its network policy (deployed and updated through Kubernetes).
 - `gradio-chat/` — the chat front end for the workload (its own Gateway
   and network policy).
-- `gitops/` — a placeholder README from the initial scaffold; the GitOps
-  definitions live in `clusters/` and the sets above.
 - `scripts/` — bootstrap and operational scripts, including the reviewer
   access manifests and the reviewer kubeconfig builder.
 - `docs/` — the written deliverables:
@@ -51,23 +49,3 @@ well-understood solution beats a large complicated one.
     my mind (also review-round prep)
   - `runbook-deploy-a-service.md` — how a new service is deployed onto
     the platform: GitOps, network policy, Gateway, DNS, and certificate
-
-## Requirement checklist (from the brief)
-
-- [x] GPU-enabled Kubernetes: GPU Operator (or equivalent); GPUs visible
-      and schedulable; allocation demonstrated from a workload
-- [x] GPU workload doing real GPU work, managed through Kubernetes
-- [x] GitOps: config in Git; a change shown moving Git → cluster
-- [x] Observability: Prometheus + Grafana; dashboard with K8s + GPU metrics;
-      at least one meaningful alert
-- [x] Platform operations: troubleshooting narrative incl. one investigated
-      failure scenario (`docs/operations.md`)
-- [x] Security & scalability: RBAC, secrets, network policies, isolation;
-      evolution path to production (`docs/summary.md`)
-
-## Verda Cloud notes
-
-- GPU capacity is reserved via the console signup email sent to Areeb.
-- Build CPU-side first; **GPU-specific work last**. GPU instances burn
-  credits fast — shut GPU resources down whenever not actively in use.
-- If credits run low, ask Areeb — they can add more.
