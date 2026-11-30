@@ -104,8 +104,9 @@ than where the value is actually used.
   kubeconfig is not shared, because on the management cluster it
   could read the provider's cloud credential.
 - **Secrets:** the demo's credentials are deliberate and
-  documented as demo-grade: the vLLM API key and the TLS private
-  key live in Secrets created out-of-band (never in git), and
+  documented as demo-grade: the vLLM API key lives in a Secret
+  created out-of-band (never in git), the TLS key and
+  certificate are generated and held by cert-manager, and
   Grafana's password is a known demo value. The production design
   (decision 8) is External Secrets backed by a real secret store (doppler, 1password, vault, etc).
 - **Network policies:** Cilium enforces a CiliumNetworkPolicy on the
@@ -115,10 +116,13 @@ than where the value is actually used.
   egress only to its two datasources and DNS. Prometheus and
   Alertmanager are not exposed at all — Grafana is their public
   face, and Alertmanager's API can silence alerts.
-- **TLS:** both Gateways terminate HTTPS with a self-signed
-  certificate for the front-door IP. The warning a client gets
-  is accepted for a demo; production is a real domain with
-  cert-manager-issued certificates.
+- **TLS:** both Gateways terminate HTTPS with a Let's Encrypt
+  certificate for the two service names, issued and renewed by
+  cert-manager (DNS-01 via Cloudflare, decision 41). Clients
+  get no warning on the names. The certificate does not cover
+  the raw front-door IP — Let's Encrypt IP certificates
+  cannot be DNS-validated — so the IP address stays a
+  fallback that still warns.
 - **Pod hardening:** the workload pod runs with privilege
   escalation disabled, all Linux capabilities dropped, and the
   default seccomp profile. The workload, monitoring, and
@@ -144,9 +148,8 @@ than where the value is actually used.
   patch the upstream repo currently serves. It never caused a rollout, but
   declared and installed versions should not be able to drift.
 - **Implement External Secrets (decision 8)** instead of documenting
-  it. Replace the self-signed TLS certificate and the worker-IP
-  address with a real domain, cert-manager-issued certificates,
-  and a stable front-door address.
+  it. Give the front door a stable public address of its own
+  instead of the CPU worker's NAT address.
 - **Seed Flux from the CRS**  so a born cluster
   includes its GitOps engine, requires a solution for the git credential.
 - **One namespace per cluster on the management plane** both demo clusters share `default`, and every management

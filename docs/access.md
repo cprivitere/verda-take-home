@@ -42,11 +42,12 @@ provider-created network and a public address. All of them:
   The name is published by external-dns (in this repo) to the
   CPU worker's public address, 95.133.255.85, which also works
   directly. HTTPS is terminated at the Gateway with a
-  self-signed certificate covering both service names and that
-  IP address, so curl needs `-k` and a
-  browser will warn. That is
-  accepted for the demo; the certificate and its key were
-  created out-of-band and are not in this repo.
+  Let's Encrypt certificate for the two service names, issued
+  and renewed by cert-manager (in this repo) — no browser
+  warning, and curl does not need `-k` on the name. The
+  certificate does not cover the raw IP address (Let's
+  Encrypt IP certificates cannot be DNS-validated), so the
+  IP form still warns; the name is the intended path.
   The workload requires its API key, sent as
   `Authorization: Bearer <key>`. The key itself is in the
   submission email — it is deliberately not in this repo.
@@ -64,9 +65,10 @@ provider-created network and a public address. All of them:
 
 ## Grafana
 
-- **Access:** https://grafana.figarocastle.org:3000 (same self-signed
-  certificate as the front door — expect the browser warning;
-  the raw front-door address, 95.133.255.85:3000, works too)
+- **Access:** https://grafana.figarocastle.org:3000 (same Let's
+  Encrypt certificate as the front door — no browser warning
+  on the name; the raw front-door address, 95.133.255.85:3000,
+  works too but is not covered by the certificate)
   — user `admin`, password
   `verda-demo` (a deliberate, documented demo credential). Grafana
   has its own Cilium Gateway (grafana-gateway) on :3000; its
