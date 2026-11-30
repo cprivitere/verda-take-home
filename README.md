@@ -30,6 +30,8 @@ well-understood solution beats a large complicated one.
   - `operations.md` — operations notes + the investigated failure scenario
   - `decision-log.md` — decision / alternatives / why / what would change
     my mind (also review-round prep)
+  - `runbook-deploy-a-service.md` — how a new service is deployed onto
+    the platform: GitOps, network policy, Gateway, DNS, and certificate
 
 ## Requirement checklist (from the brief)
 
