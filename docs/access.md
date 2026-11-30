@@ -3,9 +3,16 @@
 ## Cluster
 
 - **Management cluster:** `verda-mgmt` runs on Verda and manages both
-  itself and `verda-demo`. Get the workload cluster's kubeconfig from
-  it with `clusterctl get kubeconfig verda-demo` (or ask me for the
-  admin kubeconfig used throughout the build).
+  itself and `verda-demo`.
+- **Kubeconfig:** `reviewer.kubeconfig` is attached to the submission
+  email — one file, two contexts (`verda-demo` and `verda-mgmt`). It
+  uses a read-only `reviewer` ServiceAccount (manifest:
+  [reviewer-access.yaml](../reviewer-access.yaml)): it can inspect
+  everything described here and change nothing, and it has no access
+  to Secrets. The admin kubeconfig is deliberately not shared — on
+  verda-mgmt it could read the provider's Verda API credential,
+  which makes it a cloud-account key, not just a cluster key. The
+  reviewer account is deleted when the demo is torn down.
 
 Every instance has both a private address on its cluster's
 provider-created network and a public address. All of them:
