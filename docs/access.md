@@ -58,8 +58,8 @@ provider-created network and a public address. All of them:
 
 - **Access:** http://95.133.255.85:3000 — user `admin`, password
   `verda-demo` (a deliberate, documented demo credential). Grafana
-  is exposed through the same Cilium Gateway as the workload, on
-  its own listener; Grafana's login is the gate, and no kubeconfig
+  has its own Cilium Gateway (grafana-gateway) on :3000; its
+  login is the gate, and no kubeconfig
   is needed. (With cluster access, the port-forward route also
   works: `kubectl -n monitoring port-forward
   svc/kube-prometheus-stack-grafana 3000:80`.)

@@ -103,7 +103,7 @@
   private network plus a small HAProxy proxy instance whose public
   address is published as the endpoint before any machine exists.
 
-## Three more failures from the Nov 29 rebuild
+## Four more failures from the Nov 29 rebuild
 
 **The worker that was never going to arrive.** The demo CPU
 worker's creates failed with Verda 503s (no private-network
@@ -147,3 +147,18 @@ fix is a Namespace object in the set itself. The lesson is the
 same one the GatewayClass taught: any component that was ever
 installed by hand has to be re-proven from a truly fresh
 bootstrap, because adoption hides missing pieces.
+
+**The gateways that shared.** Grafana was first exposed as a
+second listener on the workload's Gateway, so a reviewer could
+reach it without a kubeconfig. The workload's route had no
+sectionName, so it attached to the new listener too. With two
+catch-all routes in play, the two backends took turns answering
+both ports: a request to Grafana's port could land on the LLM,
+and the front door sometimes answered with Grafana's login
+redirect. Pinning the route to its listener fixed the route
+attachments on paper but not the answering in practice. The fix
+that held was structural: Grafana got its own Gateway
+(grafana-gateway), the workload's Gateway went back to one
+listener and one route, and repeated probes then answered the
+same way every time. One Gateway per service is the shape that
+behaves the way the objects say it should.
