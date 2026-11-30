@@ -11,17 +11,36 @@ well-understood solution beats a large complicated one.
 
 ## Layout
 
-- `platform/` — cluster bootstrap config, NVIDIA GPU Operator (Helm values /
-  manifests), platform components.
+- `platform/` — the CNI bootstrap: Cilium Helm values and the
+  ClusterResourceSet bundle that installs Cilium on a new cluster.
 - `cluster-api/` — the Cluster API definitions of both clusters, applied
   to the management cluster. (They cannot live under `clusters/`: the
   bootstrap Flux sync applies everything in that path to the workload
   cluster itself.)
 - `clusters/` — the Flux Kustomization definitions for the demo cluster's
   GitOps syncs.
-- `workload/` — the GPU workload (deployed and updated through Kubernetes).
-- `gitops/` — GitOps configuration (Argo CD / Flux) for platform + workload.
-- `scripts/` — bootstrap and operational scripts.
+- `gpu-operator/` — the NVIDIA GPU Operator set (driver disabled; Verda's
+  images carry the driver).
+- `storage/` — the local-path provisioner set (the StorageClass behind the
+  workload's persistent volumes).
+- `monitoring/` — the kube-prometheus-stack set.
+- `monitoring-extras/` — the GPU dashboard and the Alertmanager routing to
+  ntfy (depends on `monitoring/`).
+- `external-dns/` — external-dns itself (Cloudflare provider, DNSEndpoint
+  source).
+- `external-dns-records/` — the DNSEndpoint holding the llm, grafana, and
+  chat names.
+- `cert-manager/` — the cert-manager set (its CRDs enabled by values).
+- `cert-manager-issuers/` — the Let's Encrypt ClusterIssuer and the
+  Certificate for the three names.
+- `workload/` — the GPU workload: the vLLM deployment, its Gateway, and
+  its network policy (deployed and updated through Kubernetes).
+- `gradio-chat/` — the chat front end for the workload (its own Gateway
+  and network policy).
+- `gitops/` — a placeholder README from the initial scaffold; the GitOps
+  definitions live in `clusters/` and the sets above.
+- `scripts/` — bootstrap and operational scripts, including the reviewer
+  access manifests and the reviewer kubeconfig builder.
 - `docs/` — the written deliverables:
   - `architecture.md` — architecture diagram + design overview
   - `access.md` — how to access the cluster, workload, and Grafana
@@ -35,15 +54,15 @@ well-understood solution beats a large complicated one.
 
 ## Requirement checklist (from the brief)
 
-- [ ] GPU-enabled Kubernetes: GPU Operator (or equivalent); GPUs visible
+- [x] GPU-enabled Kubernetes: GPU Operator (or equivalent); GPUs visible
       and schedulable; allocation demonstrated from a workload
-- [ ] GPU workload doing real GPU work, managed through Kubernetes
-- [ ] GitOps: config in Git; a change shown moving Git → cluster
-- [ ] Observability: Prometheus + Grafana; dashboard with K8s + GPU metrics;
+- [x] GPU workload doing real GPU work, managed through Kubernetes
+- [x] GitOps: config in Git; a change shown moving Git → cluster
+- [x] Observability: Prometheus + Grafana; dashboard with K8s + GPU metrics;
       at least one meaningful alert
-- [ ] Platform operations: troubleshooting narrative incl. one investigated
+- [x] Platform operations: troubleshooting narrative incl. one investigated
       failure scenario (`docs/operations.md`)
-- [ ] Security & scalability: RBAC, secrets, network policies, isolation;
+- [x] Security & scalability: RBAC, secrets, network policies, isolation;
       evolution path to production (`docs/summary.md`)
 
 ## Verda Cloud notes
