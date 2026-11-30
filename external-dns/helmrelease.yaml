@@ -1,0 +1,65 @@
+# external-dns: the platform publishes its own DNS records.
+# It watches DNSEndpoint objects (the external-dns-records
+# set) and reconciles them into Cloudflare for
+# figarocastle.org — nobody hand-creates records, and git
+# stays the source of truth for what the names are.
+#
+# Why the crd source and not Gateway discovery: the cluster
+# only knows the front door's PRIVATE address (10.0.0.3); the
+# public address is Verda fabric NAT and invisible in-cluster.
+# So the public target is declared on the DNSEndpoint, and
+# external-dns does the Cloudflare side. The Gateways and
+# routes deliberately carry no hostnames, so the front door
+# answers on the names and on the raw IP alike.
+#
+# The Cloudflare API token (Zone.DNS edit, this zone only)
+# lives in the external-dns-cloudflare Secret, created
+# out-of-band — never in git, like every other credential
+# here. Records are created DNS-only (not proxied): the
+# Cloudflare proxy does not forward ports 8000/3000.
+# Chart pinned at 1.24.0 (app v0.24.0).
+# Target repo path: external-dns/helmrelease.yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  interval: 1h
+  url: https://kubernetes-sigs.github.io/external-dns/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  interval: 30m
+  targetNamespace: external-dns
+  releaseName: external-dns
+  storageNamespace: external-dns
+  install:
+    createNamespace: true
+  chart:
+    spec:
+      chart: external-dns
+      version: "1.24.0"
+      sourceRef:
+        kind: HelmRepository
+        name: external-dns
+  values:
+    provider:
+      name: cloudflare
+    sources:
+      - crd
+    policy: sync
+    registry: txt
+    txtOwnerId: verda-demo
+    domainFilters:
+      - figarocastle.org
+    env:
+      - name: CF_API_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: external-dns-cloudflare
+            key: api-token

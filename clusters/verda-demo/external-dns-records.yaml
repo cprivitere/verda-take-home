@@ -1,0 +1,19 @@
+# Flux Kustomization for the DNS records (DNSEndpoint
+# objects). dependsOn external-dns: the DNSEndpoint CRD is
+# installed by that set's Helm chart, so the records can
+# only be applied after the controller set is healthy.
+# Target repo path: clusters/verda-demo/external-dns-records.yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-dns-records
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./external-dns-records
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: external-dns
