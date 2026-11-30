@@ -14,9 +14,19 @@ metadata:
 spec:
   gatewayClassName: cilium
   listeners:
-    - name: http
-      protocol: HTTP
+    # HTTPS with a self-signed certificate (Secret demo-tls in
+    # this namespace, created out-of-band — the key is never in
+    # git). The certificate is for the front-door IP; clients
+    # get a name-mismatch-style warning and that is accepted
+    # for the demo. Production is a real domain with
+    # cert-manager-issued certificates.
+    - name: https
+      protocol: HTTPS
       port: 8000
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: demo-tls
       allowedRoutes:
         namespaces:
           from: Same
@@ -33,7 +43,7 @@ spec:
     # Grafana has its own Gateway (grafana-route.yaml) — one
     # Gateway per service keeps the two apart.
     - name: llm-gateway
-      sectionName: http
+      sectionName: https
   rules:
     - backendRefs:
         - name: llm-chat

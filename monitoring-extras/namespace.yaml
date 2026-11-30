@@ -1,0 +1,13 @@
+# Pod Security Standards for the monitoring namespace: audit
+# and warn at the baseline level, not enforce (see
+# workload/namespace.yaml for the reasoning).
+# Target repo path: monitoring-extras/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/audit-version: latest
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: latest

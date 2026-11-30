@@ -135,6 +135,19 @@ spec:
           ports:
             - containerPort: 8000
               name: http
+          # Requirement 6 hardening: no privilege escalation, no
+          # Linux capabilities, default seccomp profile.
+          # runAsNonRoot is deliberately NOT set: the vLLM image
+          # and its model-cache ownership were not built for it,
+          # and it is named in the production path instead of
+          # being forced here.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           resources:
             requests:
               ephemeral-storage: 5Gi

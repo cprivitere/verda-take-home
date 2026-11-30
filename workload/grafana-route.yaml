@@ -23,9 +23,16 @@ metadata:
 spec:
   gatewayClassName: cilium
   listeners:
-    - name: http
-      protocol: HTTP
+    # HTTPS, terminated with the same self-signed demo-tls
+    # Secret as the workload gateway (created out-of-band;
+    # the key is never in git).
+    - name: https
+      protocol: HTTPS
       port: 3000
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: demo-tls
       allowedRoutes:
         namespaces:
           from: Same
@@ -38,7 +45,7 @@ metadata:
 spec:
   parentRefs:
     - name: grafana-gateway
-      sectionName: http
+      sectionName: https
   rules:
     - backendRefs:
         - name: kube-prometheus-stack-grafana
